@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rider Experience Dashboard — Suffolk (City 778)</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f5f5; color: #1a1a1a; padding: 24px 40px; }
+
+  h1 { font-size: 24px; font-weight: 600; margin-bottom: 16px; }
+
+  .nav-bar { display: flex; align-items: flex-end; border-bottom: 1px solid #e0e0e0; margin-bottom: 24px; }
+  .tabs { display: flex; gap: 24px; flex: 1; }
+  .tab { padding: 12px 0; font-size: 14px; color: #666; cursor: pointer; position: relative; display: flex; align-items: center; gap: 8px; }
+  .tab.active { color: #1a1a1a; font-weight: 600; }
+  .tab.active::after { content: ''; position: absolute; bottom: -1px; left: 0; right: 0; height: 3px; background: #1a1a1a; border-radius: 2px 2px 0 0; }
+  .tab .badge { background: #f0f0f0; color: #666; font-size: 12px; padding: 2px 8px; border-radius: 12px; font-weight: 500; }
+  .tab.active .badge { background: #1a1a1a; color: #fff; }
+  .search-box { width: 300px; padding: 8px 12px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; margin-bottom: 8px; }
+  .search-box::placeholder { color: #aaa; }
+
+  .banner { background: linear-gradient(135deg, #e8f4fd 0%, #f0f7ff 100%); border: 1px solid #d0e8f7; border-radius: 12px; padding: 16px 20px; margin-bottom: 24px; }
+  .banner-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .banner-header .icon { font-size: 16px; }
+  .banner-header .label { font-size: 14px; font-weight: 600; color: #2563eb; }
+  .banner-text { font-size: 13px; color: #2563eb; line-height: 1.6; }
+
+  .filters { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; flex-wrap: wrap; }
+  .filter-chip { display: flex; align-items: center; gap: 6px; padding: 6px 14px; border: 1px solid #ddd; border-radius: 20px; font-size: 13px; background: #fff; cursor: pointer; white-space: nowrap; }
+  .filter-chip:hover { background: #f9f9f9; }
+  .filter-chip .star { color: #f59e0b; }
+
+  /* Widget Grid */
+  .widget-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 24px;
+  }
+
+  /* Widget Card */
+  .widget {
+    background: #fff;
+    border: 1px solid #e5e5e5;
+    border-radius: 12px;
+    overflow: hidden;
+    transition: box-shadow 0.2s, opacity 0.2s, transform 0.15s;
+    position: relative;
+  }
+  .widget:hover { box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
+  .widget.wide { grid-column: span 2; }
+
+  /* Drag & Drop States */
+  .widget.dragging { opacity: 0.4; transform: scale(0.97); }
+  .widget.drag-over {
+    border: 2px dashed #2563eb;
+    background: #f0f7ff;
+  }
+  .drop-placeholder {
+    border: 2px dashed #cbd5e1;
+    border-radius: 12px;
+    background: #f8fafc;
+    min-height: 200px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #94a3b8;
+    font-size: 14px;
+  }
+
+  /* Widget Header */
+  .widget-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 20px;
+    border-bottom: 1px solid #f0f0f0;
+    user-select: none;
+  }
+  .drag-handle {
+    cursor: grab;
+    color: #bbb;
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+    padding: 2px;
+    border-radius: 4px;
+    transition: color 0.15s, background 0.15s;
+  }
+  .drag-handle:hover { color: #666; background: #f0f0f0; }
+  .drag-handle:active { cursor: grabbing; }
+  .drag-handle svg { width: 18px; height: 18px; }
+  .widget-header .card-icon { font-size: 18px; }
+  .widget-header .title-group { flex: 1; }
+  .widget-header h3 { font-size: 15px; font-weight: 600; }
+  .widget-header .subtitle { font-size: 12px; color: #888; margin-top: 1px; }
+  .remove-btn {
+    width: 28px; height: 28px;
+    border: none; background: none;
+    color: #ccc; font-size: 18px;
+    cursor: pointer; border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    transition: color 0.15s, background 0.15s;
+  }
+  .remove-btn:hover { color: #ef4444; background: #fef2f2; }
+
+  .widget-body { padding: 20px; }
+
+  /* Removed widget toast */
+  .toast-bar {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 16px; align-items: center;
+    background: #1e293b; color: #fff; padding: 12px 20px;
+    border-radius: 10px; font-size: 14px;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.2);
+    z-index: 100; opacity: 0; pointer-events: none;
+    transition: opacity 0.25s, transform 0.25s;
+  }
+  .toast-bar.visible { opacity: 1; pointer-events: auto; transform: translateX(-50%) translateY(0); }
+  .toast-bar button {
+    background: #3b82f6; color: #fff; border: none;
+    padding: 6px 16px; border-radius: 6px; font-size: 13px;
+    font-weight: 600; cursor: pointer;
+  }
+  .toast-bar button:hover { background: #2563eb; }
+
+  /* Chart */
+  .chart-area { display: flex; align-items: flex-end; justify-content: space-between; height: 320px; padding: 0 10px; }
+  .bar-group { display: flex; flex-direction: column; align-items: center; flex: 1; gap: 8px; }
+  .bar-stack { display: flex; flex-direction: column; width: 80%; border-radius: 4px 4px 0 0; overflow: hidden; }
+  .bar-segment { width: 100%; }
+  .bar-segment.s5 { background: #22c55e; }
+  .bar-segment.s4 { background: #86efac; }
+  .bar-segment.s3 { background: #fbbf24; }
+  .bar-segment.s2 { background: #f97316; }
+  .bar-segment.s1 { background: #ef4444; }
+  .bar-label { font-size: 12px; color: #888; font-weight: 500; }
+  .bar-value { font-size: 13px; font-weight: 600; color: #333; }
+
+  .review { padding: 16px 0; border-bottom: 1px solid #f0f0f0; }
+  .review:last-child { border-bottom: none; }
+  .review-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .stars { display: flex; gap: 2px; }
+  .star-filled { color: #f59e0b; font-size: 16px; }
+  .star-empty { color: #ddd; font-size: 16px; }
+  .review-time { font-size: 12px; color: #999; }
+  .review-text { font-size: 13px; color: #444; line-height: 1.5; }
+  .review-badge { display: inline-block; background: #fef2f2; color: #dc2626; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 4px; margin-left: 8px; }
+
+  .pagination { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 16px 20px; border-top: 1px solid #f0f0f0; }
+  .pagination button { width: 28px; height: 28px; border: 1px solid #ddd; border-radius: 6px; background: #fff; font-size: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .pagination button.active { background: #2563eb; color: #fff; border-color: #2563eb; }
+  .pagination .dots { font-size: 12px; color: #999; }
+
+  .donut-container { display: flex; justify-content: center; padding: 20px 0; }
+  .donut-wrapper { position: relative; width: 200px; height: 200px; }
+  .donut-center { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; }
+  .donut-center .number { font-size: 24px; font-weight: 700; color: #333; }
+
+  .legend-list { display: flex; flex-direction: column; }
+  .legend-item { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid #f0f0f0; }
+  .legend-count { font-size: 14px; font-weight: 700; min-width: 32px; }
+  .legend-label { font-size: 14px; color: #444; }
+
+  .kudos-review { padding: 14px 0; border-bottom: 1px solid #f0f0f0; }
+  .kudos-review:last-child { border-bottom: none; }
+  .kudos-driver-name { font-size: 14px; font-weight: 700; color: #1a1a1a; }
+  .kudos-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  .kudos-label { font-size: 11px; color: #16a34a; font-weight: 600; background: #f0fdf4; padding: 2px 8px; border-radius: 4px; }
+
+  .kudos-actions { display: flex; align-items: center; gap: 6px; }
+  .motif-btn {
+    width: 28px; height: 28px; border: 1px solid #e5e5e5; border-radius: 6px;
+    background: #fff; font-size: 15px; cursor: pointer; display: flex;
+    align-items: center; justify-content: center; transition: all 0.15s;
+    padding: 0;
+  }
+  .motif-btn:hover { background: #f9f9f9; border-color: #bbb; }
+  .motif-btn.selected { border-color: #16a34a; background: #f0fdf4; box-shadow: 0 0 0 2px rgba(22,163,74,0.2); }
+
+  .print-kudos-btn {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 10px; border: 1px solid #d0e8d0; border-radius: 6px;
+    background: #f0fdf4; color: #16a34a; font-size: 11px; font-weight: 600;
+    cursor: pointer; transition: all 0.15s; white-space: nowrap;
+  }
+  .print-kudos-btn:hover { background: #dcfce7; border-color: #16a34a; }
+  .print-kudos-btn svg { width: 12px; height: 12px; }
+
+  @media print {
+    body > *:not(#printOverlay) { display: none !important; }
+    #printOverlay {
+      display: flex !important; position: static !important;
+      width: 100%; height: auto;
+    }
+    #printOverlay * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  }
+
+  /* Date Range Picker */
+  .date-picker-wrapper { position: relative; display: inline-block; }
+  .date-picker-trigger {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 14px; border: 1px solid #ddd; border-radius: 20px;
+    font-size: 13px; background: #fff; cursor: pointer; white-space: nowrap;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .date-picker-trigger:hover { border-color: #bbb; }
+  .date-picker-trigger.open { border-color: #2563eb; box-shadow: 0 0 0 2px rgba(37,99,235,0.15); }
+  .date-picker-trigger .caret { font-size: 10px; color: #888; transition: transform 0.2s; }
+  .date-picker-trigger.open .caret { transform: rotate(180deg); }
+
+  .date-picker-dropdown {
+    position: absolute; top: calc(100% + 6px); left: 0; z-index: 50;
+    background: #fff; border: 1px solid #e0e0e0; border-radius: 12px;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.12); padding: 16px;
+    display: none; min-width: 300px;
+  }
+  .date-picker-dropdown.visible { display: block; }
+
+  .date-preset-list { display: flex; flex-direction: column; gap: 2px; margin-bottom: 12px; }
+  .date-preset {
+    padding: 8px 12px; font-size: 13px; color: #444; border: none;
+    background: none; text-align: left; border-radius: 6px; cursor: pointer;
+  }
+  .date-preset:hover { background: #f5f5f5; }
+  .date-preset.active { background: #eff6ff; color: #2563eb; font-weight: 600; }
+
+  .date-custom-row {
+    display: flex; align-items: center; gap: 8px;
+    padding-top: 12px; border-top: 1px solid #f0f0f0;
+  }
+  .date-custom-row label { font-size: 12px; color: #888; font-weight: 500; }
+  .date-custom-row input[type="date"] {
+    padding: 5px 8px; border: 1px solid #ddd; border-radius: 6px;
+    font-size: 12px; color: #333; font-family: inherit;
+  }
+  .date-apply-btn {
+    margin-left: auto; padding: 6px 14px; background: #2563eb; color: #fff;
+    border: none; border-radius: 6px; font-size: 12px; font-weight: 600;
+    cursor: pointer;
+  }
+  .date-apply-btn:hover { background: #1d4ed8; }
+</style>
+</head>
+<body>
+
+<h1>Rider experience dashboard &mdash; Suffolk (City 778)</h1>
+
+<div class="nav-bar">
+  <div class="tabs">
+    <div class="tab">Rider complaint cases <span class="badge">9</span></div>
+    <div class="tab active">Rider sentiment <span class="badge">4.80</span></div>
+  </div>
+  <input type="text" class="search-box" placeholder="Search">
+</div>
+
+<div class="banner">
+  <div class="banner-header">
+    <span class="icon">&#10024;</span>
+    <span class="label">Insight</span>
+  </div>
+  <div class="banner-text">
+    Across 11,464 rated rides in the last 90 days, Suffolk maintains a strong 4.80 average rating. The top improvement areas are driver's conduct (132 mentions) and routing (132).
+    However, riders overwhelmingly praise great drivers (5,793), friendly staff (4,449), and quick trips (4,417). Don't forget to send a Driver Kudos e-card and make their day!
+  </div>
+</div>
+
+<div class="filters">
+  <div class="date-picker-wrapper" id="datePickerWrapper">
+    <div class="date-picker-trigger" id="datePickerTrigger" onclick="toggleDatePicker()">
+      &#128197; <span id="dateLabel">Last 7 days</span> <span class="caret">&#9660;</span>
+    </div>
+    <div class="date-picker-dropdown" id="datePickerDropdown">
+      <div class="date-preset-list">
+        <button class="date-preset active" data-days="7" onclick="applyPreset(7, this)">Last 7 days</button>
+        <button class="date-preset" data-days="14" onclick="applyPreset(14, this)">Last 14 days</button>
+        <button class="date-preset" data-days="30" onclick="applyPreset(30, this)">Last 30 days</button>
+        <button class="date-preset" data-days="60" onclick="applyPreset(60, this)">Last 60 days</button>
+        <button class="date-preset" data-days="90" onclick="applyPreset(90, this)">Last 90 days</button>
+      </div>
+      <div class="date-custom-row">
+        <label>From</label>
+        <input type="date" id="dateFrom">
+        <label>To</label>
+        <input type="date" id="dateTo">
+        <button class="date-apply-btn" onclick="applyCustomRange()">Apply</button>
+      </div>
+    </div>
+  </div>
+  <div class="filter-chip"><span class="star">&#9733;</span> 5 stars</div>
+  <div class="filter-chip"><span class="star">&#9733;</span> 4 stars</div>
+  <div class="filter-chip"><span class="star">&#9733;</span> 3 stars</div>
+  <div class="filter-chip"><span class="star">&#9733;</span> 2 stars</div>
+  <div class="filter-chip"><span class="star">&#9733;</span> 1 star</div>
+  <div class="filter-chip">&#9776; Filter</div>
+</div>
+
+<!-- Widget Grid -->
+<div class="widget-grid" id="widgetGrid">
+
+  <!-- Widget 1: Rating Distribution (wide) -->
+  <div class="widget wide" draggable="true" data-widget-id="rating-distribution">
+    <div class="widget-header">
+      <div class="drag-handle" title="Drag to reorder">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="5" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="19" r="1"/></svg>
+      </div>
+      <span class="card-icon">&#128202;</span>
+      <div class="title-group"><h3>Rating distribution</h3></div>
+      <button class="remove-btn" title="Remove widget" onclick="removeWidget(this)">&times;</button>
+    </div>
+    <div class="widget-body">
+      <div class="chart-area">
+        <div class="bar-group"><div class="bar-value">1,501</div><div class="bar-stack" style="height:209px"><div class="bar-segment s1" style="height:2.1%"></div><div class="bar-segment s2" style="height:0.8%"></div><div class="bar-segment s3" style="height:2.3%"></div><div class="bar-segment s4" style="height:4.3%"></div><div class="bar-segment s5" style="height:90.5%"></div></div><div class="bar-label">MON</div></div>
+        <div class="bar-group"><div class="bar-value">2,081</div><div class="bar-stack" style="height:290px"><div class="bar-segment s1" style="height:1.3%"></div><div class="bar-segment s2" style="height:0.9%"></div><div class="bar-segment s3" style="height:2.0%"></div><div class="bar-segment s4" style="height:3.8%"></div><div class="bar-segment s5" style="height:92.0%"></div></div><div class="bar-label">TUE</div></div>
+        <div class="bar-group"><div class="bar-value">2,075</div><div class="bar-stack" style="height:289px"><div class="bar-segment s1" style="height:2.2%"></div><div class="bar-segment s2" style="height:1.0%"></div><div class="bar-segment s3" style="height:2.1%"></div><div class="bar-segment s4" style="height:4.5%"></div><div class="bar-segment s5" style="height:90.1%"></div></div><div class="bar-label">WED</div></div>
+        <div class="bar-group"><div class="bar-value">1,957</div><div class="bar-stack" style="height:273px"><div class="bar-segment s1" style="height:1.7%"></div><div class="bar-segment s2" style="height:1.3%"></div><div class="bar-segment s3" style="height:2.4%"></div><div class="bar-segment s4" style="height:5.0%"></div><div class="bar-segment s5" style="height:89.5%"></div></div><div class="bar-label">THU</div></div>
+        <div class="bar-group"><div class="bar-value">2,010</div><div class="bar-stack" style="height:280px"><div class="bar-segment s1" style="height:2.3%"></div><div class="bar-segment s2" style="height:0.8%"></div><div class="bar-segment s3" style="height:2.5%"></div><div class="bar-segment s4" style="height:4.2%"></div><div class="bar-segment s5" style="height:90.1%"></div></div><div class="bar-label">FRI</div></div>
+        <div class="bar-group"><div class="bar-value">1,129</div><div class="bar-stack" style="height:157px"><div class="bar-segment s1" style="height:2.5%"></div><div class="bar-segment s2" style="height:0.7%"></div><div class="bar-segment s3" style="height:1.9%"></div><div class="bar-segment s4" style="height:4.9%"></div><div class="bar-segment s5" style="height:90.0%"></div></div><div class="bar-label">SAT</div></div>
+        <div class="bar-group"><div class="bar-value">711</div><div class="bar-stack" style="height:99px"><div class="bar-segment s1" style="height:2.0%"></div><div class="bar-segment s2" style="height:0.6%"></div><div class="bar-segment s3" style="height:1.8%"></div><div class="bar-segment s4" style="height:3.5%"></div><div class="bar-segment s5" style="height:92.1%"></div></div><div class="bar-label">SUN</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Widget 2: Rider Reviews -->
+  <div class="widget" draggable="true" data-widget-id="rider-reviews">
+    <div class="widget-header">
+      <div class="drag-handle" title="Drag to reorder">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="5" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="19" r="1"/></svg>
+      </div>
+      <span class="card-icon">&#128100;</span>
+      <div class="title-group"><h3>Rider reviews</h3></div>
+      <select id="reviewsFilter" onchange="filterReviews()" style="padding:4px 8px;border:1px solid #ddd;border-radius:6px;font-size:13px;color:#444;cursor:pointer;">
+        <option value="all">All ratings</option>
+        <option value="5">5 stars</option>
+        <option value="4">4 stars</option>
+        <option value="3">3 stars</option>
+        <option value="2">2 stars</option>
+        <option value="1">1 star</option>
+      </select>
+      <button class="remove-btn" title="Remove widget" onclick="removeWidget(this)">&times;</button>
+    </div>
+    <div class="widget-body" style="padding:0 20px" id="reviewsBody"></div>
+    <div class="pagination" id="reviewsPagination"></div>
+  </div>
+
+  <!-- Widget 3: Improvement Feedback -->
+  <div class="widget" draggable="true" data-widget-id="improvement-feedback">
+    <div class="widget-header">
+      <div class="drag-handle" title="Drag to reorder">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="5" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="19" r="1"/></svg>
+      </div>
+      <span class="card-icon">&#128172;</span>
+      <div class="title-group"><h3>Improvement feedback</h3><span class="subtitle">Insights from 3, 2 and 1 star ratings (last 90 days)</span></div>
+      <button class="remove-btn" title="Remove widget" onclick="removeWidget(this)">&times;</button>
+    </div>
+    <div class="widget-body">
+      <div class="donut-container"><div class="donut-wrapper">
+        <svg viewBox="0 0 200 200" width="200" height="200">
+          <circle cx="100" cy="100" r="90" fill="none" stroke="#dc2626" stroke-width="28" stroke-dasharray="140 425" stroke-dashoffset="0"/>
+          <circle cx="100" cy="100" r="90" fill="none" stroke="#f97316" stroke-width="28" stroke-dasharray="140 425" stroke-dashoffset="-140"/>
+          <circle cx="100" cy="100" r="90" fill="none" stroke="#eab308" stroke-width="28" stroke-dasharray="106 459" stroke-dashoffset="-280"/>
+          <circle cx="100" cy="100" r="90" fill="none" stroke="#65a30d" stroke-width="28" stroke-dasharray="71 494" stroke-dashoffset="-386"/>
+          <circle cx="100" cy="100" r="90" fill="none" stroke="#166534" stroke-width="28" stroke-dasharray="69 496" stroke-dashoffset="-457"/>
+          <circle cx="100" cy="100" r="90" fill="none" stroke="#7c2d12" stroke-width="28" stroke-dasharray="38 527" stroke-dashoffset="-526"/>
+        </svg>
+        <div class="donut-center"><div class="number">532</div></div>
+      </div></div>
+      <div class="legend-list">
+        <div class="legend-item"><span class="legend-count" style="color:#dc2626">132</span><span class="legend-label">Driver's Conduct</span></div>
+        <div class="legend-item"><span class="legend-count" style="color:#f97316">132</span><span class="legend-label">Routing</span></div>
+        <div class="legend-item"><span class="legend-count" style="color:#eab308">100</span><span class="legend-label">Wrong ETA</span></div>
+        <div class="legend-item"><span class="legend-count" style="color:#65a30d">67</span><span class="legend-label">Walking Distance</span></div>
+        <div class="legend-item"><span class="legend-count" style="color:#166534">65</span><span class="legend-label">Other Riders</span></div>
+        <div class="legend-item"><span class="legend-count" style="color:#7c2d12">36</span><span class="legend-label">Vehicle Quality</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Widget 4: Positive Feedback -->
+  <div class="widget" draggable="true" data-widget-id="positive-feedback">
+    <div class="widget-header">
+      <div class="drag-handle" title="Drag to reorder">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="5" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="19" r="1"/></svg>
+      </div>
+      <span class="card-icon">&#128522;</span>
+      <div class="title-group"><h3>Positive feedback</h3><span class="subtitle">Insights from 5 star ratings (last 90 days)</span></div>
+      <button class="remove-btn" title="Remove widget" onclick="removeWidget(this)">&times;</button>
+    </div>
+    <div class="widget-body">
+      <div class="donut-container"><div class="donut-wrapper">
+        <svg viewBox="0 0 200 200" width="200" height="200">
+          <circle cx="100" cy="100" r="90" fill="none" stroke="#166534" stroke-width="28" stroke-dasharray="123 442" stroke-dashoffset="0"/>
+          <circle cx="100" cy="100" r="90" fill="none" stroke="#15803d" stroke-width="28" stroke-dasharray="94 471" stroke-dashoffset="-123"/>
+          <circle cx="100" cy="100" r="90" fill="none" stroke="#22c55e" stroke-width="28" stroke-dasharray="94 471" stroke-dashoffset="-217"/>
+          <circle cx="100" cy="100" r="90" fill="none" stroke="#4ade80" stroke-width="28" stroke-dasharray="86 479" stroke-dashoffset="-311"/>
+          <circle cx="100" cy="100" r="90" fill="none" stroke="#86efac" stroke-width="28" stroke-dasharray="86 479" stroke-dashoffset="-397"/>
+          <circle cx="100" cy="100" r="90" fill="none" stroke="#bbf7d0" stroke-width="28" stroke-dasharray="84 481" stroke-dashoffset="-483"/>
+        </svg>
+        <div class="donut-center"><div class="number">26,720</div></div>
+      </div></div>
+      <div class="legend-list">
+        <div class="legend-item"><span class="legend-count" style="color:#166534">5,793</span><span class="legend-label">Great Driver</span></div>
+        <div class="legend-item"><span class="legend-count" style="color:#15803d">4,449</span><span class="legend-label">Friendly Staff</span></div>
+        <div class="legend-item"><span class="legend-count" style="color:#22c55e">4,417</span><span class="legend-label">Quick Trip</span></div>
+        <div class="legend-item"><span class="legend-count" style="color:#4ade80">4,068</span><span class="legend-label">Comfy Ride</span></div>
+        <div class="legend-item"><span class="legend-count" style="color:#86efac">4,049</span><span class="legend-label">Smooth Routing</span></div>
+        <div class="legend-item"><span class="legend-count" style="color:#bbf7d0">3,944</span><span class="legend-label">Clean Vehicle</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Widget 5: Driver Kudos -->
+  <div class="widget" draggable="true" data-widget-id="driver-kudos">
+    <div class="widget-header">
+      <div class="drag-handle" title="Drag to reorder">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="5" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="19" r="1"/></svg>
+      </div>
+      <span class="card-icon">&#128663;</span>
+      <div class="title-group"><h3>5-Star Drivers</h3><span class="subtitle">Not all heroes wear capes</span></div>
+      <button class="remove-btn" title="Remove widget" onclick="removeWidget(this)">&times;</button>
+    </div>
+    <div class="widget-body" style="padding:0 20px" id="kudosBody"></div>
+    <div class="pagination" id="kudosPagination"></div>
+  </div>
+
+</div>
+
+<!-- Toast for undo -->
+<div class="toast-bar" id="toast">
+  <span id="toastMsg"></span>
+  <button onclick="undoRemove()">Undo</button>
+</div>
+
+<script>
+// Date Range Picker
+function fmtDate(d) { return d.toISOString().slice(0, 10); }
+function fmtLabel(from, to) {
+  const opts = { month: 'short', day: 'numeric' };
+  return from.toLocaleDateString('en-US', opts) + ' – ' + to.toLocaleDateString('en-US', opts);
+}
+
+const today = new Date();
+const minDate = new Date(today); minDate.setDate(today.getDate() - 90);
+
+(function initDatePicker() {
+  const fromEl = document.getElementById('dateFrom');
+  const toEl = document.getElementById('dateTo');
+  fromEl.min = fmtDate(minDate); fromEl.max = fmtDate(today);
+  toEl.min = fmtDate(minDate); toEl.max = fmtDate(today);
+  const d7 = new Date(today); d7.setDate(today.getDate() - 7);
+  fromEl.value = fmtDate(d7);
+  toEl.value = fmtDate(today);
+})();
+
+function toggleDatePicker() {
+  const dd = document.getElementById('datePickerDropdown');
+  const trigger = document.getElementById('datePickerTrigger');
+  const open = dd.classList.toggle('visible');
+  trigger.classList.toggle('open', open);
+}
+
+document.addEventListener('click', (e) => {
+  const wrapper = document.getElementById('datePickerWrapper');
+  if (!wrapper.contains(e.target)) {
+    document.getElementById('datePickerDropdown').classList.remove('visible');
+    document.getElementById('datePickerTrigger').classList.remove('open');
+  }
+});
+
+function applyPreset(days, btn) {
+  document.querySelectorAll('.date-preset').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const from = new Date(today); from.setDate(today.getDate() - days);
+  document.getElementById('dateFrom').value = fmtDate(from);
+  document.getElementById('dateTo').value = fmtDate(today);
+  document.getElementById('dateLabel').textContent = 'Last ' + days + ' days';
+  toggleDatePicker();
+}
+
+function applyCustomRange() {
+  const from = new Date(document.getElementById('dateFrom').value);
+  const to = new Date(document.getElementById('dateTo').value);
+  if (isNaN(from) || isNaN(to) || from > to) return;
+  document.querySelectorAll('.date-preset').forEach(b => b.classList.remove('active'));
+  document.getElementById('dateLabel').textContent = fmtLabel(from, to);
+  toggleDatePicker();
+}
+
+const grid = document.getElementById('widgetGrid');
+let dragSrc = null;
+let removedWidget = null;
+let removedIndex = null;
+let toastTimer = null;
+
+function getWidgets() {
+  return [...grid.querySelectorAll('.widget')];
+}
+
+grid.addEventListener('dragstart', (e) => {
+  const widget = e.target.closest('.widget');
+  if (!widget) return;
+  dragSrc = widget;
+  widget.classList.add('dragging');
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', widget.dataset.widgetId);
+});
+
+grid.addEventListener('dragend', (e) => {
+  const widget = e.target.closest('.widget');
+  if (widget) widget.classList.remove('dragging');
+  getWidgets().forEach(w => w.classList.remove('drag-over'));
+  dragSrc = null;
+});
+
+grid.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  const target = e.target.closest('.widget');
+  if (!target || target === dragSrc) return;
+  getWidgets().forEach(w => w.classList.remove('drag-over'));
+  target.classList.add('drag-over');
+});
+
+grid.addEventListener('dragleave', (e) => {
+  const target = e.target.closest('.widget');
+  if (target) target.classList.remove('drag-over');
+});
+
+grid.addEventListener('drop', (e) => {
+  e.preventDefault();
+  const target = e.target.closest('.widget');
+  if (!target || !dragSrc || target === dragSrc) return;
+  target.classList.remove('drag-over');
+
+  const widgets = getWidgets();
+  const fromIdx = widgets.indexOf(dragSrc);
+  const toIdx = widgets.indexOf(target);
+
+  if (fromIdx < toIdx) {
+    target.parentNode.insertBefore(dragSrc, target.nextSibling);
+  } else {
+    target.parentNode.insertBefore(dragSrc, target);
+  }
+
+  dragSrc.classList.remove('dragging');
+  dragSrc.style.animation = 'none';
+  dragSrc.offsetHeight;
+  dragSrc.style.animation = '';
+});
+
+function removeWidget(btn) {
+  const widget = btn.closest('.widget');
+  const widgets = getWidgets();
+  removedIndex = widgets.indexOf(widget);
+  removedWidget = widget;
+
+  const name = widget.querySelector('h3').textContent;
+  widget.remove();
+
+  const toast = document.getElementById('toast');
+  document.getElementById('toastMsg').textContent = `"${name}" removed`;
+  toast.classList.add('visible');
+
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toast.classList.remove('visible');
+    removedWidget = null;
+    removedIndex = null;
+  }, 6000);
+}
+
+function undoRemove() {
+  if (!removedWidget) return;
+  const widgets = getWidgets();
+  if (removedIndex >= widgets.length) {
+    grid.appendChild(removedWidget);
+  } else {
+    grid.insertBefore(removedWidget, widgets[removedIndex]);
+  }
+  removedWidget = null;
+  removedIndex = null;
+  document.getElementById('toast').classList.remove('visible');
+  clearTimeout(toastTimer);
+}
+
+const reviewsData = [
+  { r: 3, text: "It was an alright ride, he seemed quite rude at the end" },
+  { r: 1, text: "Driver very loud and opinionated. Screaming at other drivers with her window open constantly" },
+  { r: 4, text: "You're getting better with the seatbelts" },
+  { r: 5, text: "Driver was so pleasant" },
+  { r: 5, text: "She is wonderful!" },
+  { r: 1, text: "He dropped me off at the wrong address and it was a little bit of a walk. Not good if I was disabled and couldn\u2019t get back home." },
+  { r: 5, text: "Super nice, never met him before" },
+  { r: 4, text: "Driver got me there just in the nick of time." },
+  { r: 1, text: "Driver was a very hard braker. A couple of times we went flying forward." },
+  { r: 5, text: "Went above and beyond his job today. I hope I have him again" },
+  { r: 5, text: "James is the man" },
+  { r: 5, text: "Super sweet!!" },
+  { r: 1, text: "He didn\u2019t stop at the right house. When I tried to tell him the house was the other one he said \u2018you can\u2019t walk across the street.\u2019" },
+  { r: 4, text: "Good driver, a little hard on the gas." },
+  { r: 5, text: "The SCAT driver got me there on time to go to work. The driver was very considerate in getting me there early." },
+  { r: 3, text: "He was driving way too fast" },
+  { r: 2, text: "I could see him sitting in Coram for half an hour after I got my 15-minute warning message. He improperly secured the seatbelt for the wheelchair." },
+  { r: 4, text: "Very good, nice man." },
+  { r: 3, text: "Timothy was great but the scheduling was awful. I was late for my chair at dialysis by half an hour!" },
+  { r: 1, text: "Driver went into ShopRite to shop. Had to wait on the curb until she was done shopping and returned to the bus." },
+  { r: 5, text: "She told me how to get the tickets to pay the bus driver with. She was so nice." },
+  { r: 5, text: "Got me to work on time" },
+  { r: 1, text: "The driver dropped my daughter off on the main road that intersects with our street. He would not pull into our condominium complex." },
+  { r: 5, text: "Awesome driver! Very conscientious and wonderful personality!" },
+  { r: 5, text: "Very nice driver!" },
+  { r: 3, text: "Pickup in wrong area" },
+  { r: 4, text: "Bus 1852 \u2014 front left seat is broken. If you sit and lean back it sounds like it\u2019s going to break. Otherwise no complaints." },
+  { r: 1, text: "Rude driver. Gave me an attitude! I have bad anxiety, he made me freak out." },
+  { r: 1, text: "I got to work late. The driver was all over the map trying to follow GPS." },
+  { r: 1, text: "Driver had the wrong address and I had to walk to another building far to find the bus at pickup" },
+  { r: 5, text: "Very sweet driver!" },
+  { r: 5, text: "He\u2019s so courteous, makes you always laugh with his jokes. A very personal and responsible person." },
+  { r: 2, text: "The driver did not pick me up in driveway as instructed" },
+  { r: 1, text: "Using cell phone while driving" },
+  { r: 1, text: "He was driving a bit too fast for me." },
+  { r: 5, text: "The seatbelts worked, can hear radio without loud heater on." },
+  { r: 2, text: "His GPS could not find the doctor\u2019s office, building 40." },
+  { r: 4, text: "Driver was good but I don\u2019t think it\u2019s a safe idea to attach the walker to the emergency door." },
+  { r: 5, text: "George went the extra mile" },
+  { r: 5, text: "The OG Boss!!! Always so kind towards ALL his clients" },
+  { r: 4, text: "The bus smelled like cigarettes" },
+  { r: 2, text: "The driver was on a personal call the whole ride and it was bad weather. He was very polite though." },
+  { r: 3, text: "Too fast, short stop." },
+  { r: 2, text: "Once I got on the bus the driver gave me a nasty attitude about a green ticket. He hard-braked and almost missed my turn." },
+  { r: 1, text: "I had a pick-up window from 6:10 to 6:40 AM. The driver arrived at 5:40 AM with a passenger already on board." },
+  { r: 5, text: "Awesome and friendly" }
+];
+
+const REVIEWS_PER_PAGE = 5;
+let reviewsPage = 1;
+let filteredReviews = reviewsData;
+
+function filterReviews() {
+  const val = document.getElementById('reviewsFilter').value;
+  filteredReviews = val === 'all' ? reviewsData : reviewsData.filter(r => r.r === parseInt(val));
+  reviewsPage = 1;
+  renderReviews();
+}
+
+function renderStars(rating) {
+  let s = '';
+  for (let i = 1; i <= 5; i++)
+    s += i <= rating
+      ? '<span class="star-filled">&#9733;</span>'
+      : '<span class="star-empty">&#9734;</span>';
+  return s;
+}
+
+function needsInvestigation(review) {
+  if (review.r <= 2) return true;
+  const keywords = /safety|swerv|phone|seatbelt|hazard/i;
+  if (review.r === 3 && keywords.test(review.text)) return true;
+  return false;
+}
+
+function renderReviews() {
+  const body = document.getElementById('reviewsBody');
+  const totalPages = Math.ceil(filteredReviews.length / REVIEWS_PER_PAGE);
+  if (reviewsPage > totalPages) reviewsPage = Math.max(1, totalPages);
+  const start = (reviewsPage - 1) * REVIEWS_PER_PAGE;
+  const slice = filteredReviews.slice(start, start + REVIEWS_PER_PAGE);
+
+  if (slice.length === 0) {
+    body.innerHTML = '<div style="padding:24px 0;text-align:center;color:#999;font-size:13px;">No reviews for this rating</div>';
+  } else {
+    body.innerHTML = slice.map(r => {
+      const badge = needsInvestigation(r)
+        ? '<span class="review-badge">Requires investigation</span>' : '';
+      return `<div class="review">
+        <div class="review-header">
+          <div class="stars">${renderStars(r.r)}${badge}</div>
+        </div>
+        <div class="review-text">${r.text}</div>
+      </div>`;
+    }).join('');
+  }
+
+  const pag = document.getElementById('reviewsPagination');
+  if (totalPages <= 1) { pag.innerHTML = ''; return; }
+  let btns = `<button onclick="goReviews(reviewsPage-1)" ${reviewsPage===1?'disabled':''}>&lt;</button>`;
+  for (let i = 1; i <= totalPages; i++) {
+    if (i <= 3 || i === totalPages || Math.abs(i - reviewsPage) <= 1) {
+      btns += `<button class="${i===reviewsPage?'active':''}" onclick="goReviews(${i})">${i}</button>`;
+    } else if (i === 4 && reviewsPage > 4) {
+      btns += `<span class="dots">...</span>`;
+    } else if (i === totalPages - 1 && reviewsPage < totalPages - 3) {
+      btns += `<span class="dots">...</span>`;
+    }
+  }
+  btns += `<button onclick="goReviews(reviewsPage+1)" ${reviewsPage===totalPages?'disabled':''}>&gt;</button>`;
+  pag.innerHTML = btns;
+}
+
+function goReviews(p) {
+  const totalPages = Math.ceil(filteredReviews.length / REVIEWS_PER_PAGE);
+  if (p < 1 || p > totalPages) return;
+  reviewsPage = p;
+  renderReviews();
+}
+
+renderReviews();
+
+const kudosData = [
+  { name: "Curt", text: "Curt is very accommodating. He got me home in time to make my 4:05 to 4:35 bus to the gym. Thank you, Curt! I hope to have him again.", date: "Mar 12, 2026" },
+  { name: "Christine", text: "Christine is a wonderful driver, great personality and very friendly", date: "Mar 12, 2026" },
+  { name: "James", text: "James is the man", date: "Mar 9, 2026" },
+  { name: "George", text: "George went the extra mile", date: "Mar 3, 2026" },
+  { name: "Katie", text: "Katie was very nice and I felt very safe and comfortable with her. Hope to have her again", date: "Feb 28, 2026" },
+  { name: "Edgar", text: "Even with the nasty weather this morning and the bus sliding all over the road, Edgar knew how to handle the bus and keep things in control", date: "Feb 25, 2026" },
+  { name: "Lorelle", text: "Excellent driving skills in snow. Really knows what he\u2019s doing. I really love Lorelle \u2014 he\u2019s an excellent driver no matter what the situation is. He\u2019s always there to help if you need it. Thank you for a safe trip today.", date: "Feb 25, 2026" },
+  { name: "Donald", text: "Donald was fantastic! He walked me from my door to the bus. He took great care of me and made sure I did not fall on the ice. He was also very friendly during my ride.", date: "Feb 25, 2026" },
+  { name: "Richard", text: "Richard is so sweet to drive with \u2014 such a gentleman.", date: "Feb 22, 2026" },
+  { name: "Jeanne", text: "Jeanne is a very safe driver. I feel very safe riding the bus with him and I hope to have him again. He was awesome.", date: "Feb 21, 2026" },
+  { name: "Peterson", text: "Peterson is a great driver", date: "Feb 21, 2026" },
+  { name: "Michael", text: "Michael is so pleasant and sweet. He always makes the ride a beautiful experience. I appreciate him every time he picks me up.", date: "Feb 21, 2026" },
+  { name: "Valentin", text: "Valentin provided a welcoming ride.", date: "Feb 19, 2026" },
+  { name: "Meagan", text: "Meagan is a wonderful driver. She is very safe, very caring, and I just love Meagan and hope to have her again.", date: "Feb 19, 2026" },
+  { name: "Jody", text: "Jody is an awesome guy. One of your best drivers!", date: "Feb 17, 2026" },
+  { name: "Tracy", text: "Tracy was a wonderful driver, very safe while driving", date: "Feb 15, 2026" },
+  { name: "Maria", text: "Maria the driver picked me up on my location. She was extra extra helpful \u2014 she deserves more than 10 stars!", date: "Feb 14, 2026" },
+  { name: "Mike", text: "Mike was very helpful to me today. I got on the bus not feeling well and he kept checking on me to make sure I was OK. He was a great driver. I hope to have him again.", date: "Feb 13, 2026" },
+  { name: "Juan", text: "Juan goes above and beyond to help me. There was ice on the ground and he got out of the bus and helped me get to the bus safely. I walk with a cane and thought that was extremely nice of him. He\u2019s a great driver and an asset to your company.", date: "Feb 13, 2026" },
+  { name: "Tim", text: "Tim was a wonderful driver, great personality. So happy I had him \u2014 wish I had him all the time.", date: "Feb 12, 2026" }
+];
+
+const KUDOS_PER_PAGE = 5;
+let kudosPage = 1;
+const kudosTotalPages = Math.ceil(kudosData.length / KUDOS_PER_PAGE);
+
+const motifs = {
+  hero:    { emoji: '\u{1F9B8}', tagline: "You're a Hero!", bg: '#fef9c3', color: '#713f12' },
+  captain: { emoji: '\u{1F468}\u200D\u2708\uFE0F', tagline: 'Aye Aye Captain!', bg: '#dbeafe', color: '#1e3a5f' },
+  heart:   { emoji: '\u2764\uFE0F', tagline: "You're all Heart!", bg: '#fce7f3', color: '#831843' }
+};
+const selectedMotif = {};
+
+function selectMotif(idx, key) {
+  selectedMotif[idx] = key;
+  document.querySelectorAll(`.motif-row-${idx} .motif-btn`).forEach(b => {
+    b.classList.toggle('selected', b.dataset.motif === key);
+  });
+}
+
+function scatteredEmojis(emoji) {
+  const positions = [
+    {t:'3%',l:'5%',r:'-15deg',s:'42px'},{t:'2%',l:'40%',r:'20deg',s:'36px'},{t:'5%',l:'78%',r:'-10deg',s:'40px'},
+    {t:'2%',l:'92%',r:'25deg',s:'34px'},{t:'15%',l:'2%',r:'10deg',s:'32px'},{t:'14%',l:'88%',r:'-20deg',s:'38px'},
+    {t:'28%',l:'1%',r:'30deg',s:'36px'},{t:'30%',l:'93%',r:'-25deg',s:'34px'},
+    {t:'45%',l:'0%',r:'-5deg',s:'40px'},{t:'44%',l:'95%',r:'15deg',s:'36px'},
+    {t:'60%',l:'2%',r:'20deg',s:'34px'},{t:'58%',l:'90%',r:'-30deg',s:'38px'},
+    {t:'72%',l:'4%',r:'-12deg',s:'36px'},{t:'74%',l:'92%',r:'18deg',s:'32px'},
+    {t:'85%',l:'8%',r:'25deg',s:'38px'},{t:'88%',l:'45%',r:'-8deg',s:'34px'},
+    {t:'86%',l:'80%',r:'12deg',s:'40px'},{t:'92%',l:'20%',r:'-22deg',s:'32px'},
+    {t:'95%',l:'60%',r:'28deg',s:'36px'},{t:'94%',l:'92%',r:'-15deg',s:'34px'},
+    {t:'20%',l:'15%',r:'8deg',s:'28px'},{t:'38%',l:'88%',r:'-18deg',s:'30px'},
+    {t:'50%',l:'8%',r:'22deg',s:'28px'},{t:'68%',l:'94%',r:'-8deg',s:'30px'}
+  ];
+  return positions.map(p =>
+    `<div style="position:absolute;top:${p.t};left:${p.l};font-size:${p.s};transform:rotate(${p.r});opacity:0.7;pointer-events:none;">${emoji}</div>`
+  ).join('');
+}
+
+function printDriverKudos(idx) {
+  const r = kudosData[idx];
+  const mKey = selectedMotif[idx] || 'hero';
+  const m = motifs[mKey];
+  let overlay = document.getElementById('printOverlay');
+  if (!overlay) {
+    overlay = document.createElement('div');
+    overlay.id = 'printOverlay';
+    overlay.style.cssText = 'display:none;position:fixed;inset:0;z-index:9999;background:#fff;align-items:center;justify-content:center;';
+    document.body.appendChild(overlay);
+  }
+  overlay.innerHTML = `
+    <div style="position:relative;width:100%;min-height:100vh;background:${m.bg};overflow:hidden;display:flex;align-items:center;justify-content:center;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
+      ${scatteredEmojis(m.emoji)}
+      <div style="position:relative;z-index:2;text-align:center;padding:48px 60px;max-width:640px;width:100%;">
+        <div style="font-size:18px;font-weight:600;color:${m.color};letter-spacing:2px;text-transform:uppercase;margin-bottom:8px;">5-Star Driver Recognition</div>
+        <div style="font-size:32px;font-weight:800;color:${m.color};margin-bottom:8px;">${m.tagline}</div>
+        <div style="font-size:14px;color:${m.color};opacity:0.7;margin-bottom:36px;">Suffolk County Transit &mdash; City 778</div>
+        <div style="width:120px;height:3px;background:${m.color};margin:0 auto 36px;border-radius:2px;opacity:0.4;"></div>
+        <div style="font-size:40px;font-weight:800;color:${m.color};margin-bottom:28px;">${r.name}</div>
+        <div style="font-size:22px;color:${m.color};line-height:1.7;font-style:italic;margin-bottom:28px;opacity:0.85;">&ldquo;${r.text}&rdquo;</div>
+        <div style="font-size:17px;color:${m.color};font-weight:600;margin-bottom:36px;">This rave review was posted on ${r.date}</div>
+        <div style="width:120px;height:3px;background:${m.color};margin:0 auto 24px;border-radius:2px;opacity:0.4;"></div>
+        <div style="font-size:13px;color:${m.color};opacity:0.5;">Printed from Rider Experience Dashboard &bull; ${new Date().toLocaleDateString('en-US', {month:'long',day:'numeric',year:'numeric'})}</div>
+      </div>
+    </div>`;
+  overlay.style.display = 'flex';
+  window.print();
+  overlay.style.display = 'none';
+}
+
+function renderKudos() {
+  const body = document.getElementById('kudosBody');
+  const start = (kudosPage - 1) * KUDOS_PER_PAGE;
+  const slice = kudosData.slice(start, start + KUDOS_PER_PAGE);
+  body.innerHTML = slice.map((r, i) => {
+    const idx = start + i;
+    const sel = selectedMotif[idx] || '';
+    return `<div class="kudos-review">
+      <div class="kudos-header">
+        <span class="kudos-driver-name">${r.name}</span>
+        <div class="kudos-actions motif-row-${idx}">
+          <button class="motif-btn ${sel==='hero'?'selected':''}" data-motif="hero" onclick="selectMotif(${idx},'hero')" title="Hero">\u{1F9B8}</button>
+          <button class="motif-btn ${sel==='captain'?'selected':''}" data-motif="captain" onclick="selectMotif(${idx},'captain')" title="Captain">\u{1F468}\u200D\u2708\uFE0F</button>
+          <button class="motif-btn ${sel==='heart'?'selected':''}" data-motif="heart" onclick="selectMotif(${idx},'heart')" title="Heart">\u2764\uFE0F</button>
+          <button class="print-kudos-btn" onclick="printDriverKudos(${idx})">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+            Print Kudos
+          </button>
+        </div>
+      </div>
+      <div class="review-text">${r.text}</div>
+    </div>`;
+  }).join('');
+
+  const pag = document.getElementById('kudosPagination');
+  let btns = `<button onclick="goKudos(kudosPage-1)" ${kudosPage===1?'disabled':''}>&lt;</button>`;
+  for (let i = 1; i <= kudosTotalPages; i++) {
+    if (i <= 3 || i === kudosTotalPages || Math.abs(i - kudosPage) <= 1) {
+      btns += `<button class="${i===kudosPage?'active':''}" onclick="goKudos(${i})">${i}</button>`;
+    } else if (i === 4 && kudosPage > 4) {
+      btns += `<span class="dots">...</span>`;
+    } else if (i === kudosTotalPages - 1 && kudosPage < kudosTotalPages - 3) {
+      btns += `<span class="dots">...</span>`;
+    }
+  }
+  btns += `<button onclick="goKudos(kudosPage+1)" ${kudosPage===kudosTotalPages?'disabled':''}>&gt;</button>`;
+  pag.innerHTML = btns;
+}
+
+function goKudos(p) {
+  if (p < 1 || p > kudosTotalPages) return;
+  kudosPage = p;
+  renderKudos();
+}
+
+renderKudos();
+</script>
+
+</body>
+</html>

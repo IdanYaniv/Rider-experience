@@ -1,0 +1,187 @@
+# Rider Experience Dashboard — V1 Implementation Plan
+
+**Overall Progress:** 0% (0/11 steps complete)
+
+---
+
+## TL;DR
+We are building a V1 Rider Experience Dashboard for Transportation Directors at Via, delivering a clear, interactive view of rider sentiment and service quality using mock/static data, built on Via's design system. This is the foundation of a product that will scale into a live, data-connected platform.
+
+---
+
+## Context Snapshot
+
+| Item | Detail |
+|---|---|
+| Prototype reference | `rider-experience-dashboard-suffolk.html` (850-line single HTML file) |
+| PRD source | `Rider Experience Dashboard.pdf` |
+| Framework | Vite + React + TypeScript |
+| Design System | `via-react-design-system` v0.71.0 (private registry — see Risks) |
+| Font | Inter |
+| Charts | shadcn/ui charts (Recharts-based) |
+| Styling | Tailwind CSS |
+| Data | Mock/static — structured to mirror future API contract |
+| Export | CSV |
+| Email reply | `mailto:` with prepopulated content |
+| Deployment | Local first → Git repo for sharing → eventually embedded into Via's platform |
+| Figma - Components | https://www.figma.com/design/nkeDQGJFrloWBBmsM18NvT/VOC-Components-Pub |
+| Figma - Foundations | https://www.figma.com/design/ZRUmX5zdxYWyBahfF5GviB/VOC-Foundations |
+| Storybook | https://clex.pages.ridewithvia.dev/vocx/via-react-design-system/latest/ |
+
+---
+
+## Decisions Locked In
+
+- **Decision:** Vite + React + TypeScript (SPA, no Next.js)
+  **Reason:** Confirmed by Via's own design system build config (`react-vite`). Static SPA is simplest to share, embed into Via's platform later, and deploy without server infrastructure.
+  **Tradeoff accepted:** No SSR, no file-based routing — not needed for a single-page internal tool.
+
+- **Decision:** `via-react-design-system` is the UI component library. Non-negotiable.
+  **Reason:** Explicit project requirement. Required for future integration into Via's platform.
+  **Tradeoff accepted:** Blocked until private registry auth is resolved (see Risks).
+
+- **Decision:** shadcn/ui (Recharts) for all data visualization charts.
+  **Reason:** User confirmed. Via DS does not include chart components. shadcn is composable, unstyled-first, and compatible with Tailwind.
+  **Tradeoff accepted:** Charts are not natively Via DS — must be styled to match Via foundations (colors, typography, spacing) using design tokens.
+
+- **Decision:** Mock/static data in V1, but typed to mirror future API contract.
+  **Reason:** Enables rapid UI-first delivery. TypeScript interfaces defined now mean zero refactor when real data connects.
+  **Tradeoff accepted:** No live operational data in this phase.
+
+- **Decision:** Fixed layout in V1 (no add/remove/reorder widgets).
+  **Reason:** Explicitly deferred by user. PRD confirms drag-drop is out of scope.
+  **Tradeoff accepted:** Less personalization — accepted for V1.
+
+- **Decision:** Widget components built using a registry pattern from day one.
+  **Reason:** Add/remove widgets is a confirmed V2 feature. The architecture must support it without refactoring.
+  **Tradeoff accepted:** Slightly more upfront structure than a naive V1 requires.
+
+- **Decision:** No previous-period trend comparison in Insight Summary.
+  **Reason:** User confirmed: deferred. Summary reflects selected period only.
+  **Tradeoff accepted:** Less analytical depth in V1.
+
+- **Decision:** Git repo initialized from day one.
+  **Reason:** Required for sharing, collaboration, and future platform integration.
+  **Tradeoff accepted:** None.
+
+---
+
+## Explicitly Out of Scope
+
+- Add/remove/drag-reorder widgets (V2)
+- Trend/period comparison in Insight Summary
+- "Most favorable" / "Most critical" sort options in Rider Reviews
+- Real data / API / backend integration
+- Links to Rider Complaint dashboard (future phase)
+- Real email API for Send Reply (mailto only in V1)
+- Authentication / user management
+- Multi-city / multi-service context switching
+
+---
+
+## Risks & Unknowns
+
+| Risk | Severity | Status |
+|---|---|---|
+| **`via-react-design-system` private registry auth** — cannot install package without registry URL + token | 🔴 Blocks Step 1 | **UNRESOLVED — need registry URL + `.npmrc` auth token from user** |
+| **DS component gaps** — some patterns (charts, donut, certificate print) may not have a direct Via DS component | 🟡 Medium | Mitigated: shadcn for charts; fallback to Via DS tokens + Tailwind composition for edge cases |
+| **5-star driver certificate design** — print layout not fully specced in PRD | 🟡 Medium | Mitigated: inspect Figma Components file during Step 9; prototype already has working version |
+| **Inter font availability** — must be loaded from Via's system or Google Fonts | 🟡 Low | Confirm in Step 1 scaffold |
+
+---
+
+## Plan
+
+- 🟥 **Step 1: Project Scaffold + Design System Setup**
+  - 🟥 Initialize Vite + React + TypeScript project, configure Git repo
+  - 🟥 Install and configure Tailwind CSS
+  - 🟥 Install and configure shadcn/ui
+  - 🟥 Install `via-react-design-system` from private registry *(blocked until registry auth resolved)*
+  - 🟥 Configure Inter font
+  - 🟥 Apply Via DS global tokens (colors, typography, spacing, radius) from Figma Foundations
+  - 🟥 Verify: app runs locally, Via DS components render correctly, fonts load
+
+- 🟥 **Step 2: Data Layer — Typed Interfaces + Mock Data**
+  - 🟥 Define TypeScript interfaces for all data entities: `Review`, `RatingDistribution`, `FeedbackCategory`, `Driver` — shaped to mirror the future API contract
+  - 🟥 Create mock data files in `src/data/` for each widget, with realistic Suffolk data from the prototype
+  - 🟥 Implement date-range data slicing logic: 7D→by day, 30D→by week, 3M→by month, default 1M→by week
+  - 🟥 Verify: all mock data is typed, grouped correctly per date range, and importable
+
+- 🟥 **Step 3: Layout Shell + Navigation**
+  - 🟥 Build page shell: header (`Rider Experience Dashboard — Suffolk (City 778)`), tab bar (`Rider Sentiment` | `Rider Complaint Cases`)
+  - 🟥 Build filter bar layout (date picker + Export CTA placement)
+  - 🟥 Wire tabs UI — Rider Complaint Cases tab is visible but shows empty state ("Coming soon")
+  - 🟥 Verify: layout matches prototype visual structure, all Via DS layout/nav components used correctly
+
+- 🟥 **Step 4: Global Date Filter State**
+  - 🟥 Implement date range state (React Context): presets Today / Yesterday / 7D / 30D / 3M + Custom range
+  - 🟥 Default: Last 30 days, grouped by week
+  - 🟥 Connect state so all widgets re-derive their data when date range changes
+  - 🟥 Verify: changing date filter updates all widget data simultaneously and correctly
+
+- 🟥 **Step 5: Insight Summary Widget**
+  - 🟥 3-line bulletized summary: overall rating, top driver shout-out, top improvement area
+  - 🟥 Summary is derived from selected period mock data (no trend comparison)
+  - 🟥 Verify: summary updates correctly when date filter changes, matches Via DS banner/callout component
+
+- 🟥 **Step 6: Rating Distribution Widget**
+  - 🟥 Stacked bar chart (shadcn/ui) showing daily/weekly/monthly rating breakdown per date grouping
+  - 🟥 Legend (1★–5★ with Via DS color tokens: red→green scale)
+  - 🟥 Hover states on bars
+  - 🟥 Top-right actions: filter by star rating (1–5), export chart as CSV
+  - 🟥 Verify: chart re-renders on date filter change, hover works, CSV export contains correct data
+
+- 🟥 **Step 7: Rider Reviews Widget**
+  - 🟥 Paginated list, 4 cards per page
+  - 🟥 Each card: star rating, relative date ("3 days ago", "yesterday", "just now"), review text
+  - 🟥 "Requires investigation" badge for low ratings / safety keywords (logic from prototype)
+  - 🟥 Below pagination: "Showing X of Y reviews" counter
+  - 🟥 Actions: Sort dropdown (Recent only in V1), Export CSV, Send Reply (mailto: with prepopulated rider acknowledgment)
+  - 🟥 Verify: pagination works, relative dates are correct, mailto opens with correct content, export works
+
+- 🟥 **Step 8: Positive Feedback + Improvement Feedback Widgets**
+  - 🟥 Two separate widgets, each with a donut chart (shadcn/ui) + legend
+  - 🟥 Positive Feedback: categories from 5-star ratings (Great Driver, Friendly Staff, etc.)
+  - 🟥 Improvement Feedback: categories from 1–3 star ratings (Driver's Conduct, Routing, etc.)
+  - 🟥 Legend shows count + category label + color swatch
+  - 🟥 Both use Via DS color tokens for segment colors
+  - 🟥 Verify: charts render correctly, data matches date filter, visual matches prototype intent
+
+- 🟥 **Step 9: 5-Star Drivers Widget + Printable Certificate**
+  - 🟥 Paginated list (5 drivers/page): driver name + rider quote card
+  - 🟥 Three motif selector buttons per card: Hero 🦸, Captain 👨‍✈️, Heart ❤️
+  - 🟥 "Print Kudos" action per card — generates full-page printable certificate with selected motif, driver name, quote, scattered emoji decoration, and city/date
+  - 🟥 Inspect Figma Components file for certificate design spec before implementing
+  - 🟥 Verify: motif selection persists per card, print preview renders correctly, all 3 motifs look polished
+
+- 🟥 **Step 10: Dashboard-Level CSV Export**
+  - 🟥 Primary CTA in filter bar: "Export Dashboard"
+  - 🟥 Exports all widget data for the selected date range as a single CSV (or multi-sheet if appropriate)
+  - 🟥 Verify: exported CSV contains all widget data, correct date range reflected, file downloads correctly
+
+- 🟥 **Step 11: DS Compliance Review + QA Gate**
+  - 🟥 Audit every component against Via DS Figma (Components + Foundations): colors, typography, spacing, border radius, interactive states
+  - 🟥 Verify Inter font is loading correctly everywhere
+  - 🟥 Verify date filter drives all widgets consistently (no widget left on stale data)
+  - 🟥 Verify pagination, sorting, export, and mailto work end-to-end
+  - 🟥 Verify printable certificate renders correctly across motifs
+  - 🟥 No raw hex values in code — all colors via Via DS tokens or Tailwind config derived from tokens
+
+---
+
+## Kill Criteria
+
+- Private registry auth for `via-react-design-system` cannot be obtained — blocks the entire build
+- Via DS does not support the required layout/interaction patterns and no approved composition alternative exists
+- Core V1 requirements cannot be delivered without live data integration
+
+---
+
+## Exit Criteria
+
+- All 11 steps are 🟩
+- Every widget renders correctly with mock data and responds to the global date filter
+- All Via DS components are used correctly — no raw styling that bypasses the design system
+- Dashboard exports work (CSV), mailto reply opens correctly, print certificate renders for all 3 motifs
+- Project is in a Git repo, runs locally with `npm run dev`, and is shareable
+- No out-of-scope features were implemented
