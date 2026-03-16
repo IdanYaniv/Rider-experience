@@ -61,6 +61,30 @@
   --color-rating-4: #84CC16;
   --color-rating-5: #16A34A;
 
+  /* Feedback donut chart — positive (green scale) */
+  --color-donut-positive-1: #166534;
+  --color-donut-positive-2: #15803d;
+  --color-donut-positive-3: #22c55e;
+  --color-donut-positive-4: #4ade80;
+  --color-donut-positive-5: #86efac;
+  --color-donut-positive-6: #bbf7d0;
+
+  /* Feedback donut chart — improvement (warm scale) */
+  --color-donut-improvement-1: #dc2626;
+  --color-donut-improvement-2: #f97316;
+  --color-donut-improvement-3: #eab308;
+  --color-donut-improvement-4: #facc15;
+  --color-donut-improvement-5: #a3e635;
+  --color-donut-improvement-6: #34d399;
+
+  /* Certificate motifs */
+  --color-cert-hero-bg:      #fef9c3;
+  --color-cert-hero-text:    #713f12;
+  --color-cert-captain-bg:   #dbeafe;
+  --color-cert-captain-text: #1e3a5f;
+  --color-cert-heart-bg:     #fce7f3;
+  --color-cert-heart-text:   #831843;
+
   /* Border Radius */
   --radius-sm:  4px;
   --radius-md:  8px;

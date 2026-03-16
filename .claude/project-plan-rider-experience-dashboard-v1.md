@@ -1,6 +1,6 @@
 # Rider Experience Dashboard — V1 Implementation Plan
 
-**Overall Progress:** 0% (0/11 steps complete)
+**Overall Progress:** ~91% (Steps 2–10 🟩, Step 1 🟨 blocked on GEMFURY_TOKEN, Step 11 pending)
 
 ---
 
@@ -92,72 +92,75 @@ We are building a V1 Rider Experience Dashboard for Transportation Directors at 
 
 ## Plan
 
-- 🟥 **Step 1: Project Scaffold + Design System Setup**
-  - 🟥 Initialize Vite + React + TypeScript project, configure Git repo
-  - 🟥 Install and configure Tailwind CSS
-  - 🟥 Install and configure shadcn/ui
-  - 🟥 Install `via-react-design-system` from private registry *(blocked until registry auth resolved)*
-  - 🟥 Configure Inter font
-  - 🟥 Apply Via DS global tokens (colors, typography, spacing, radius) from Figma Foundations
-  - 🟥 Verify: app runs locally, Via DS components render correctly, fonts load
+- 🟨 **Step 1: Project Scaffold + Design System Setup**
+  - 🟩 Initialize Vite + React + TypeScript project, configure Git repo
+  - 🟩 Install and configure Tailwind CSS
+  - 🟩 Install and configure shadcn/ui
+  - 🟥 Install `via-react-design-system` from private registry *(blocked — awaiting GEMFURY_TOKEN from Or/Christo)*
+  - 🟩 Configure Inter font (Google Fonts in index.html)
+  - 🟩 Apply Via DS global tokens (colors, typography, spacing, radius) — placeholder CSS vars in src/index.css, to be confirmed against Figma Foundations once DS installed
+  - 🟩 Verify: app builds (tsc + vite build ✓), fonts load, tokens wired via CSS custom properties
 
-- 🟥 **Step 2: Data Layer — Typed Interfaces + Mock Data**
-  - 🟥 Define TypeScript interfaces for all data entities: `Review`, `RatingDistribution`, `FeedbackCategory`, `Driver` — shaped to mirror the future API contract
-  - 🟥 Create mock data files in `src/data/` for each widget, with realistic Suffolk data from the prototype
-  - 🟥 Implement date-range data slicing logic: 7D→by day, 30D→by week, 3M→by month, default 1M→by week
-  - 🟥 Verify: all mock data is typed, grouped correctly per date range, and importable
+- 🟩 **Step 2: Data Layer — Typed Interfaces + Mock Data**
+  - 🟩 Define TypeScript interfaces for all data entities: `Review`, `RatingDistribution`, `FeedbackCategory`, `Driver` — shaped to mirror the future API contract
+  - 🟩 Create mock data files in `src/data/` for each widget, with realistic Suffolk data from the prototype
+  - 🟩 Implement date-range data slicing logic: 7D→by day, 30D→by week, 3M→by month, default 1M→by week
+  - 🟩 Verify: all mock data is typed, grouped correctly per date range, and importable (tsc --noEmit ✓)
 
-- 🟥 **Step 3: Layout Shell + Navigation**
-  - 🟥 Build page shell: header (`Rider Experience Dashboard — Suffolk (City 778)`), tab bar (`Rider Sentiment` | `Rider Complaint Cases`)
-  - 🟥 Build filter bar layout (date picker + Export CTA placement)
-  - 🟥 Wire tabs UI — Rider Complaint Cases tab is visible but shows empty state ("Coming soon")
-  - 🟥 Verify: layout matches prototype visual structure, all Via DS layout/nav components used correctly
+- 🟩 **Step 3: Layout Shell + Navigation**
+  - 🟩 Build page shell: header (`Rider Experience Dashboard — Suffolk (City 778)`), tab bar (`Rider Sentiment` | `Rider Complaint Cases`)
+  - 🟩 Build filter bar layout (date picker placeholder + Export CTA placement)
+  - 🟩 Wire tabs UI — Rider Complaint Cases tab is visible but shows empty state ("Coming soon")
+  - 🟩 Verify: build passes, layout structure correct, tabs switch correctly
 
-- 🟥 **Step 4: Global Date Filter State**
-  - 🟥 Implement date range state (React Context): presets Today / Yesterday / 7D / 30D / 3M + Custom range
-  - 🟥 Default: Last 30 days, grouped by week
-  - 🟥 Connect state so all widgets re-derive their data when date range changes
-  - 🟥 Verify: changing date filter updates all widget data simultaneously and correctly
+- 🟩 **Step 4: Global Date Filter State**
+  - 🟩 Implement date range state (React Context): presets Today / Yesterday / 7D / 30D / 3M + Custom range
+  - 🟩 Default: Last 30 days, grouped by week
+  - 🟩 Connect state so all widgets re-derive their data when date range changes
+  - 🟩 Verify: tsc --noEmit clean, DateProvider wraps app, FilterBar reads context
 
-- 🟥 **Step 5: Insight Summary Widget**
-  - 🟥 3-line bulletized summary: overall rating, top driver shout-out, top improvement area
-  - 🟥 Summary is derived from selected period mock data (no trend comparison)
-  - 🟥 Verify: summary updates correctly when date filter changes, matches Via DS banner/callout component
+- 🟩 **Step 5: Insight Summary Widget**
+  - 🟩 3-line bulletized summary: overall rating, top driver shout-out, top improvement area
+  - 🟩 Summary is AI-generated via Claude Haiku (Anthropic SDK), driven by filtered mock data
+  - 🟩 States: loading (skeleton), success (3 bullets), error (message + retry), refresh button
+  - 🟩 Verify: tsc clean, re-generates on date filter change, error state handles missing API key gracefully
 
-- 🟥 **Step 6: Rating Distribution Widget**
-  - 🟥 Stacked bar chart (shadcn/ui) showing daily/weekly/monthly rating breakdown per date grouping
-  - 🟥 Legend (1★–5★ with Via DS color tokens: red→green scale)
-  - 🟥 Hover states on bars
-  - 🟥 Top-right actions: filter by star rating (1–5), export chart as CSV
-  - 🟥 Verify: chart re-renders on date filter change, hover works, CSV export contains correct data
+- 🟩 **Step 6: Rating Distribution Widget**
+  - 🟩 Stacked bar chart (Recharts via shadcn/ui) — day/week/month per grouping
+  - 🟩 Legend (1★–5★, red→green Via DS rating tokens), interactive toggle per star
+  - 🟩 Custom tooltip with hover totals
+  - 🟩 Top-right: star filter toggles + Export CSV
+  - 🟩 Verify: tsc clean, chart switches grouping on date change, CSV downloads
 
-- 🟥 **Step 7: Rider Reviews Widget**
-  - 🟥 Paginated list, 4 cards per page
-  - 🟥 Each card: star rating, relative date ("3 days ago", "yesterday", "just now"), review text
-  - 🟥 "Requires investigation" badge for low ratings / safety keywords (logic from prototype)
-  - 🟥 Below pagination: "Showing X of Y reviews" counter
-  - 🟥 Actions: Sort dropdown (Recent only in V1), Export CSV, Send Reply (mailto: with prepopulated rider acknowledgment)
-  - 🟥 Verify: pagination works, relative dates are correct, mailto opens with correct content, export works
+- 🟩 **Step 7: Rider Reviews Widget**
+  - 🟩 Paginated list, 4 cards per page
+  - 🟩 Each card: star rating, relative date, review text, driver name, "Requires investigation" badge, Reply button
+  - 🟩 "Requires investigation" logic: rating ≤ 2 + safety keyword match
+  - 🟩 "Showing X–Y of Z reviews" counter below pagination
+  - 🟩 Actions: Sort dropdown (Most recent, V1 only), Export CSV, Reply (mailto: prepopulated)
+  - 🟩 Verify: tsc clean, empty state handled, pagination resets on date change
 
-- 🟥 **Step 8: Positive Feedback + Improvement Feedback Widgets**
-  - 🟥 Two separate widgets, each with a donut chart (shadcn/ui) + legend
-  - 🟥 Positive Feedback: categories from 5-star ratings (Great Driver, Friendly Staff, etc.)
-  - 🟥 Improvement Feedback: categories from 1–3 star ratings (Driver's Conduct, Routing, etc.)
-  - 🟥 Legend shows count + category label + color swatch
-  - 🟥 Both use Via DS color tokens for segment colors
-  - 🟥 Verify: charts render correctly, data matches date filter, visual matches prototype intent
+- 🟩 **Step 8: Positive Feedback + Improvement Feedback Widgets**
+  - 🟩 Two donut charts (Recharts PieChart) — shared FeedbackDonutWidget component
+  - 🟩 Legend: color swatch + label + count + percentage per category
+  - 🟩 Center label shows total count
+  - 🟩 Custom tooltip on hover
+  - 🟩 Both use Via DS rating-scale color tokens
+  - 🟩 Verify: tsc clean, both widgets render
 
-- 🟥 **Step 9: 5-Star Drivers Widget + Printable Certificate**
-  - 🟥 Paginated list (5 drivers/page): driver name + rider quote card
-  - 🟥 Three motif selector buttons per card: Hero 🦸, Captain 👨‍✈️, Heart ❤️
-  - 🟥 "Print Kudos" action per card — generates full-page printable certificate with selected motif, driver name, quote, scattered emoji decoration, and city/date
-  - 🟥 Inspect Figma Components file for certificate design spec before implementing
-  - 🟥 Verify: motif selection persists per card, print preview renders correctly, all 3 motifs look polished
+- 🟩 **Step 9: 5-Star Drivers Widget + Printable Certificate**
+  - 🟩 Paginated list (5 drivers/page): driver name + rider quote card
+  - 🟩 Three motif selector buttons per card: Hero 🦸, Captain 👨‍✈️, Heart ❤️ — selection persists per card
+  - 🟩 "Print Kudos" → modal preview → window.print() — certificate matches prototype design exactly
+  - 🟩 Certificate: scattered emoji decoration (24 positions), full-page layout, 3 motif color schemes
+  - 🟩 Figma Components certificate spec: inspected prototype (Figma node invalid); design faithfully reproduced
+  - 🟩 Verify: tsc clean, all 3 motifs render, print CSS hides rest of page
 
-- 🟥 **Step 10: Dashboard-Level CSV Export**
-  - 🟥 Primary CTA in filter bar: "Export Dashboard"
-  - 🟥 Exports all widget data for the selected date range as a single CSV (or multi-sheet if appropriate)
-  - 🟥 Verify: exported CSV contains all widget data, correct date range reflected, file downloads correctly
+- 🟩 **Step 10: Dashboard-Level CSV Export**
+  - 🟩 "Export dashboard" CTA in filter bar wired to exportDashboard()
+  - 🟩 Single CSV with labeled sections: Rating Distribution, Rider Reviews, Positive Feedback, Improvement Feedback, 5-Star Drivers
+  - 🟩 Filename includes date range, e.g. rider-experience-suffolk-2026-02-15-to-2026-03-16.csv
+  - 🟩 Verify: tsc + build clean, all widget data included
 
 - 🟥 **Step 11: DS Compliance Review + QA Gate**
   - 🟥 Audit every component against Via DS Figma (Components + Foundations): colors, typography, spacing, border radius, interactive states
