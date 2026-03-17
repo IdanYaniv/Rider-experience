@@ -73,9 +73,9 @@ Creativity must stay within VOC tokens and components. Delight must serve the us
 
 | What | Where |
 |---|---|
+| **Full DS reference (tokens, components, APIs, rules)** | `references/VIA-DESIGN-REFERENCE.md` ← **read this before building anything** |
 | VOC Foundations (tokens, icons) | https://www.figma.com/design/ZRUmX5zdxYWyBahfF5GviB/VOC-Foundations |
 | VOC Components | https://www.figma.com/design/nkeDQGJFrloWBBmsM18NvT/VOC-Components-Pub |
-| Via React Design System | https://clex.pages.ridewithvia.dev/vocx/via-react-design-system/latest/ |
-| Token/component deep reference | `VIA-DESIGN-REFERENCE.md` |
+| Via React Design System Storybook | https://clex.pages.ridewithvia.dev/vocx/via-react-design-system/latest/ |
 | growth.design (product psychology) | https://growth.design/case-studies |
 | Nielsen Norman Group | https://www.nngroup.com |

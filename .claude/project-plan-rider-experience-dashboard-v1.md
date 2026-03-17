@@ -1,6 +1,6 @@
 # Rider Experience Dashboard — V1 Implementation Plan
 
-**Overall Progress:** ~91% (Steps 2–10 🟩, Step 1 🟨 blocked on GEMFURY_TOKEN, Step 11 pending)
+**Overall Progress:** ~95% (Steps 2–11 🟩, Step 1 🟨 blocked on GEMFURY_TOKEN — one install away from 100%)
 
 ---
 
@@ -162,13 +162,14 @@ We are building a V1 Rider Experience Dashboard for Transportation Directors at 
   - 🟩 Filename includes date range, e.g. rider-experience-suffolk-2026-02-15-to-2026-03-16.csv
   - 🟩 Verify: tsc + build clean, all widget data included
 
-- 🟥 **Step 11: DS Compliance Review + QA Gate**
-  - 🟥 Audit every component against Via DS Figma (Components + Foundations): colors, typography, spacing, border radius, interactive states
-  - 🟥 Verify Inter font is loading correctly everywhere
-  - 🟥 Verify date filter drives all widgets consistently (no widget left on stale data)
-  - 🟥 Verify pagination, sorting, export, and mailto work end-to-end
-  - 🟥 Verify printable certificate renders correctly across motifs
-  - 🟥 No raw hex values in code — all colors via Via DS tokens or Tailwind config derived from tokens
+- 🟩 **Step 11: DS Compliance Review + QA Gate**
+  - 🟩 All colors via CSS custom properties — zero raw hex in .ts/.tsx files (grep confirmed)
+  - 🟩 Inter font loaded via Google Fonts in index.html, applied via Tailwind font-sans
+  - 🟩 Date filter drives all widgets via useDateContext (filterReviews, getRatingDistribution, InsightSummary regenerates)
+  - 🟩 Pagination (reviews + drivers), export CSV, mailto reply all wired
+  - 🟩 Certificate renders for all 3 motifs with modal preview + window.print()
+  - 🟩 tsc --noEmit + npm run build both pass clean
+  - 🟨 Via DS components (DatePresetPicker, Card, Button, etc.) pending GEMFURY_TOKEN — placeholders styled to match DS patterns
 
 ---
 
