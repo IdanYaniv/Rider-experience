@@ -1,8 +1,14 @@
 import type { RatingPeriod } from './types'
 
-// ── By Day (7-day view) ───────────────────────────────────────────────────────
-// Source: Suffolk prototype HTML chart data
+// ── By Day (up to 13-day view) ────────────────────────────────────────────────
+// 13 entries cover a custom range of up to 13 days (≤13 days → daily grouping).
+// Slice(-N) in getRatingDistribution / RatingDistributionWidget picks the right tail.
 export const ratingByDay: RatingPeriod[] = [
+  { label: 'Wed', date: '2026-03-04', total: 1960, star5: 1762, star4: 88,  star3: 41, star2: 20, star1: 49 },
+  { label: 'Thu', date: '2026-03-05', total: 2100, star5: 1893, star4: 94,  star3: 47, star2: 22, star1: 44 },
+  { label: 'Fri', date: '2026-03-06', total: 2044, star5: 1839, star4: 91,  star3: 46, star2: 18, star1: 50 },
+  { label: 'Sat', date: '2026-03-07', total: 1087, star5:  978, star4: 49,  star3: 22, star2:  9, star1: 29 },
+  { label: 'Sun', date: '2026-03-08', total:  692, star5:  624, star4: 31,  star3: 14, star2:  6, star1: 17 },
   { label: 'Mon', date: '2026-03-09', total: 1501, star5: 1358, star4: 65,  star3: 35, star2: 12, star1: 31 },
   { label: 'Tue', date: '2026-03-10', total: 2081, star5: 1915, star4: 79,  star3: 42, star2: 19, star1: 26 },
   { label: 'Wed', date: '2026-03-11', total: 2075, star5: 1870, star4: 93,  star3: 44, star2: 21, star1: 47 },
@@ -10,6 +16,7 @@ export const ratingByDay: RatingPeriod[] = [
   { label: 'Fri', date: '2026-03-13', total: 2010, star5: 1811, star4: 84,  star3: 50, star2: 16, star1: 49 },
   { label: 'Sat', date: '2026-03-14', total: 1129, star5: 1016, star4: 55,  star3: 21, star2:  8, star1: 29 },
   { label: 'Sun', date: '2026-03-15', total:  711, star5:  655, star4: 25,  star3: 13, star2:  4, star1: 14 },
+  { label: 'Mon', date: '2026-03-16', total: 1587, star5: 1432, star4: 68,  star3: 36, star2: 14, star1: 37 },
 ]
 
 // ── By Week (30-day view) ─────────────────────────────────────────────────────
