@@ -1,3 +1,9 @@
+// Insight summary banner — Figma node 6445-9476 / 6445-9517
+// Collapsed (default): 1 line truncated + "Show more"
+// Expanded: full paragraph + "Show less"
+// Clicking anywhere toggles — only the expand button shows hover state
+// Re-generates when date range changes
+
 import { useEffect, useState, useCallback } from 'react'
 import { useDateContext } from '@/context/DateContext'
 import {
@@ -9,23 +15,51 @@ import {
 import {
   buildInsightData,
   generateInsightSummary,
-  type InsightSummary,
 } from '@/lib/insights'
+
+// ── Icons ────────────────────────────────────────────────────────────────────
+
+function SparkleIcon() {
+  return (
+    <svg width={14} height={14} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M8 1v3M8 12v3M1 8h3M12 8h3M3.5 3.5l2 2M10.5 10.5l2 2M10.5 3.5l-2 2M5.5 10.5l-2 2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
+    </svg>
+  )
+}
+
+function ExpandIcon({ expanded }: { expanded: boolean }) {
+  // Two chevrons: pointing apart (expand) or together (collapse)
+  return expanded ? (
+    <svg width={14} height={14} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M4 6l4-4 4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+      <path d="M4 10l4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+    </svg>
+  ) : (
+    <svg width={14} height={14} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M4 4l4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+      <path d="M4 12l4-4 4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+    </svg>
+  )
+}
+
+// ── Widget ───────────────────────────────────────────────────────────────────
 
 type State =
   | { status: 'idle' }
   | { status: 'loading' }
-  | { status: 'success'; summary: InsightSummary }
+  | { status: 'success'; text: string }
   | { status: 'error'; message: string }
 
 export function InsightSummaryWidget() {
   const { dateRange, label } = useDateContext()
-  const [state, setState] = useState<State>({ status: 'idle' })
+  const [state, setState]     = useState<State>({ status: 'idle' })
+  const [expanded, setExpanded] = useState(false)
+  const [rowHovered, setRowHovered] = useState(false)
 
   const generate = useCallback(async () => {
     setState({ status: 'loading' })
     try {
-      const reviews = filterReviews(dateRange.from, dateRange.to)
+      const reviews   = filterReviews(dateRange.from, dateRange.to)
       const topDriver = topDrivers[0]
       const insightData = buildInsightData(
         reviews,
@@ -36,84 +70,119 @@ export function InsightSummaryWidget() {
         topDriver?.quote,
       )
       const summary = await generateInsightSummary(insightData)
-      setState({ status: 'success', summary })
+      setState({ status: 'success', text: summary.text })
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unknown error'
       setState({ status: 'error', message: msg })
     }
   }, [dateRange.from, dateRange.to, label])
 
-  // Auto-generate on mount and when date range changes
+  // Re-generate + reset collapse whenever date range changes
   useEffect(() => {
+    setExpanded(false)
     generate()
   }, [generate])
 
+  const canToggle = state.status === 'success' || state.status === 'loading'
+
   return (
-    // Via DS component: will use Banner/Callout once DS is installed
-    <div className="rounded-lg bg-info-subtle border border-info/20 px-lg py-md mb-lg">
-      <div className="flex items-start gap-sm">
-        <span className="text-base leading-none mt-[2px]" aria-hidden="true">✨</span>
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-semibold text-info-text mb-xs">Insight</p>
+    <div
+      onClick={() => canToggle && setExpanded(e => !e)}
+      onMouseEnter={() => setRowHovered(true)}
+      onMouseLeave={() => setRowHovered(false)}
+      aria-live="polite"
+      style={{
+        display: 'flex',
+        alignItems: expanded ? 'flex-start' : 'center',
+        gap: 10,
+        minHeight: 44,
+        padding: expanded ? '12px 14px' : '0 14px',
+        marginBottom: 16,
+        background: 'var(--color-brand-subtle)',
+        border: '1px solid var(--color-border)',
+        borderRadius: 8,
+        cursor: canToggle ? 'pointer' : 'default',
+        transition: 'padding 120ms ease',
+      }}
+    >
+      {/* Left: sparkle + label */}
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 6,
+        flexShrink: 0,
+        color: 'var(--color-brand)',
+        paddingTop: expanded ? 2 : 0,
+      }}>
+        <SparkleIcon />
+        <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--color-brand)', whiteSpace: 'nowrap' }}>
+          Insight
+        </span>
+      </div>
 
-          {state.status === 'loading' && (
-            <div className="space-y-xs" aria-live="polite" aria-label="Generating insight…">
-              <SkeletonLine width="w-3/4" />
-              <SkeletonLine width="w-4/5" />
-              <SkeletonLine width="w-2/3" />
-            </div>
-          )}
+      {/* Vertical divider */}
+      <div style={{ width: 1, alignSelf: 'stretch', background: 'var(--color-border)', flexShrink: 0, margin: expanded ? '2px 0' : '10px 0' }} />
 
-          {state.status === 'success' && (
-            <ul className="space-y-xs list-none" aria-live="polite">
-              <InsightLine text={state.summary.overallRating} />
-              <InsightLine text={state.summary.topDriverShoutout} />
-              <InsightLine text={state.summary.topImprovementArea} />
-            </ul>
-          )}
-
-          {state.status === 'error' && (
-            <div className="flex items-center justify-between gap-md" aria-live="assertive">
-              <p className="text-sm text-error-text">
-                {state.message.includes('VITE_ANTHROPIC_API_KEY')
-                  ? 'Add your Anthropic API key to .env.local to enable AI insights.'
-                  : 'Could not generate insight. Check your connection and try again.'}
-              </p>
-              <button
-                onClick={generate}
-                className="shrink-0 text-xs font-medium text-info-text underline hover:no-underline"
-              >
-                Retry
-              </button>
-            </div>
-          )}
-        </div>
-
+      {/* Content */}
+      <div style={{ flex: 1, minWidth: 0 }}>
+        {state.status === 'loading' && (
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', height: expanded ? 'auto' : 20 }}>
+            <SkeletonLine width="55%" />
+            <SkeletonLine width="30%" />
+          </div>
+        )}
         {state.status === 'success' && (
-          <button
-            onClick={generate}
-            className="shrink-0 text-xs font-medium text-info-text hover:underline mt-[2px]"
-            title="Regenerate insight"
-          >
-            Refresh
-          </button>
+          <span style={{
+            fontSize: 14,
+            color: 'var(--color-text-secondary)',
+            lineHeight: '20px',
+            display: expanded ? 'block' : '-webkit-box',
+            WebkitLineClamp: expanded ? undefined : 1,
+            WebkitBoxOrient: expanded ? undefined : 'vertical' as const,
+            overflow: expanded ? 'visible' : 'hidden',
+          }}>
+            {state.text}
+          </span>
+        )}
+        {state.status === 'error' && (
+          <span style={{ fontSize: 14, color: 'var(--color-text-secondary)' }}>
+            Could not generate insight.
+          </span>
         )}
       </div>
+
+      {/* Expand / collapse button — only this shows hover state */}
+      {canToggle && (
+        <button
+          onClick={e => { e.stopPropagation(); setExpanded(x => !x) }}
+          aria-label={expanded ? 'Collapse insight' : 'Expand insight'}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 4,
+            flexShrink: 0,
+            height: 28,
+            padding: '0 8px',
+            borderRadius: 6,
+            border: 'none',
+            background: rowHovered ? 'rgba(0,105,226,0.08)' : 'transparent',
+            color: 'var(--color-brand)',
+            fontSize: 12,
+            fontWeight: 600,
+            cursor: 'pointer',
+            whiteSpace: 'nowrap',
+            alignSelf: expanded ? 'flex-start' : 'center',
+            transition: 'background 120ms ease',
+          }}
+        >
+          <ExpandIcon expanded={expanded} />
+          {expanded ? 'Show less' : 'Show more'}
+        </button>
+      )}
     </div>
   )
 }
 
-function InsightLine({ text }: { text: string }) {
-  return (
-    <li className="flex items-start gap-xs text-sm text-info-text leading-relaxed">
-      <span className="mt-[6px] shrink-0 w-1 h-1 rounded-full bg-info-text opacity-60" aria-hidden="true" />
-      <span>{text}</span>
-    </li>
-  )
-}
-
 function SkeletonLine({ width }: { width: string }) {
-  return (
-    <div className={`h-3 rounded-sm bg-info/20 animate-pulse ${width}`} />
-  )
+  return <div style={{ height: 10, borderRadius: 4, background: 'var(--color-border)', opacity: 0.7, width }} />
 }

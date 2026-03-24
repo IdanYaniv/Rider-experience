@@ -6,7 +6,7 @@
 
 export type StarRating = 1 | 2 | 3 | 4 | 5
 
-export type DatePreset = 'today' | 'yesterday' | '7d' | '30d' | '3m' | 'custom'
+export type DatePreset = 'today' | 'yesterday' | '7d' | '30d' | '3m' | '6m' | 'custom'
 
 export type DateGrouping = 'day' | 'week' | 'month'
 
@@ -64,6 +64,8 @@ export interface Driver {
   quote: string
   /** ISO 8601 date string */
   date: string
+  /** Name of the rider who left the kudos */
+  riderName: string
 }
 
 // ── Dashboard Snapshot ───────────────────────────────────────────────────────

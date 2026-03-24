@@ -29,6 +29,7 @@ const config: Config = {
           primary: 'var(--color-text-primary)',
           secondary: 'var(--color-text-secondary)',
           disabled: 'var(--color-text-disabled)',
+          'extra-weak': 'var(--color-text-extra-weak)',
           'on-brand': 'var(--color-on-brand)',
         },
         // Semantic

@@ -5,9 +5,10 @@
 /*
   Via DS Design Tokens
   ─────────────────────────────────────────────────────────────────
-  These values are APPROXIMATE placeholders.
-  They will be replaced with exact values from via-react-design-system
-  once the GEMFURY_TOKEN is available and the package is installed.
+  Values confirmed from Figma (VIA-Analytics-Work-File) and
+  cross-referenced with VOC Foundations.
+  Will be replaced with exact via-react-design-system tokens
+  once GEMFURY_TOKEN is available.
 
   Source of truth: VOC Foundations Figma
   https://www.figma.com/design/ZRUmX5zdxYWyBahfF5GviB/VOC-Foundations
@@ -15,24 +16,25 @@
 */
 :root {
   /* Brand */
-  --color-brand:        #2563EB;
-  --color-brand-hover:  #1D4ED8;
-  --color-brand-subtle: #EFF6FF;
+  --color-brand:        #0069E2;
+  --color-brand-hover:  #0054B4;
+  --color-brand-subtle: #E6F1FA;
   --color-on-brand:     #FFFFFF;
 
   /* Surface */
   --color-surface:         #FFFFFF;
-  --color-surface-raised:  #F9FAFB;
-  --color-surface-overlay: #F3F4F6;
+  --color-surface-raised:  #f7f8fa;
+  --color-surface-overlay: #f2f3f5;
 
   /* Border */
-  --color-border:       #E5E7EB;
-  --color-border-strong:#D1D5DB;
+  --color-border:       #e8e9eb;
+  --color-border-strong:#d5d7db;
 
   /* Text */
-  --color-text-primary:   #111827;
-  --color-text-secondary: #6B7280;
-  --color-text-disabled:  #9CA3AF;
+  --color-text-primary:    #222429;
+  --color-text-secondary:  #42474f;
+  --color-text-disabled:   #6c7380;
+  --color-text-extra-weak: #9ba0aa;
 
   /* Semantic — Success */
   --color-success:        #16A34A;
@@ -50,32 +52,30 @@
   --color-error-text:   #B91C1C;
 
   /* Semantic — Info */
-  --color-info:        #2563EB;
-  --color-info-subtle: #EFF6FF;
-  --color-info-text:   #1D4ED8;
+  --color-info:        #0069E2;
+  --color-info-subtle: #E6F1FA;
+  --color-info-text:   #0054B4;
 
-  /* Rating scale: 1★ red → 5★ green */
-  --color-rating-1: #DC2626;
-  --color-rating-2: #F97316;
-  --color-rating-3: #EAB308;
-  --color-rating-4: #84CC16;
-  --color-rating-5: #16A34A;
+  /* Rating scale (Figma node 6311:12085): 1★ red → 5★ green */
+  --color-rating-1: #DA3939;
+  --color-rating-2: #F5771D;
+  --color-rating-3: #F9BF29;
+  --color-rating-4: #2CBF8B;
+  --color-rating-5: #17A673;
 
-  /* Feedback donut chart — positive (green scale) */
-  --color-donut-positive-1: #166534;
-  --color-donut-positive-2: #15803d;
-  --color-donut-positive-3: #22c55e;
-  --color-donut-positive-4: #4ade80;
-  --color-donut-positive-5: #86efac;
-  --color-donut-positive-6: #bbf7d0;
+  /* Feedback donut — positive (dark→light green, matches Figma 6311:12411) */
+  --color-donut-positive-1: #0C3B2A;
+  --color-donut-positive-2: #175C40;
+  --color-donut-positive-3: #278B67;
+  --color-donut-positive-4: #5DBF9C;
+  --color-donut-positive-5: #A3DFD0;
 
-  /* Feedback donut chart — improvement (warm scale) */
-  --color-donut-improvement-1: #dc2626;
-  --color-donut-improvement-2: #f97316;
-  --color-donut-improvement-3: #eab308;
-  --color-donut-improvement-4: #facc15;
-  --color-donut-improvement-5: #a3e635;
-  --color-donut-improvement-6: #34d399;
+  /* Feedback donut — improvement (dark→light red, matches Figma 6311:12324) */
+  --color-donut-improvement-1: #4A0E0E;
+  --color-donut-improvement-2: #8B1F1F;
+  --color-donut-improvement-3: #C83636;
+  --color-donut-improvement-4: #E88080;
+  --color-donut-improvement-5: #F5C0C0;
 
   /* Certificate motifs */
   --color-cert-hero-bg:      #fef9c3;
@@ -110,6 +110,38 @@
 /* ─────────────────────────────────────────────────────────────────
    Base
    ───────────────────────────────────────────────────────────────── */
+/* ── Emoji burst animation (TopDrivers Print Kudos hover) ──────────────────────
+   Two separate animations so each gets its own easing curve with no mid-stop
+   stutters. Transform uses a spring cubic-bezier that overshoots slightly at
+   ~35%, giving the "pop" naturally without extra keyframes.
+   ─────────────────────────────────────────────────────────────────────────── */
+@keyframes pulse {
+  0%, 100% { opacity: 0.4; }
+  50%       { opacity: 0.9; }
+}
+
+@keyframes emoji-move {
+  from { transform: translate(0, 0) scale(0.3) rotate(0deg); }
+  to   { transform: translate(var(--tx), var(--ty)) scale(0.9) rotate(var(--rot)); }
+}
+@keyframes emoji-fade {
+  0%   { opacity: 0; }
+  10%  { opacity: 1; }
+  55%  { opacity: 1; }
+  100% { opacity: 0; }
+}
+.emoji-burst-particle {
+  position: absolute;
+  font-size: 22px;
+  line-height: 1;
+  pointer-events: none;
+  user-select: none;
+  /* ease-out-expo: fast initial burst, smooth float to destination — no overshoot */
+  animation:
+    emoji-move 900ms cubic-bezier(0.22, 1, 0.36, 1) forwards,
+    emoji-fade 1100ms ease-in-out forwards;
+}
+
 @layer base {
   * {
     box-sizing: border-box;

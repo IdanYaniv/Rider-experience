@@ -31,6 +31,7 @@ const PRESET_LABELS: Record<DatePreset, string> = {
   '7d':      'Last 7 days',
   '30d':     'Last 30 days',
   '3m':      'Last 3 months',
+  '6m':      'Last 6 months',
   custom:    'Custom range',
 }
 
@@ -84,7 +85,7 @@ function inferGroupingFromRange(range: DateRange): DateGrouping {
   const from = new Date(range.from)
   const to = new Date(range.to)
   const days = Math.ceil((to.getTime() - from.getTime()) / 86_400_000)
-  if (days <= 14)  return 'day'
+  if (days <= 13)  return 'day'
   if (days <= 90)  return 'week'
   return 'month'
 }

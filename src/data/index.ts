@@ -29,6 +29,10 @@ export function presetToDateRange(preset: DatePreset): { from: string; to: strin
       const d = new Date(today); d.setMonth(d.getMonth() - 3)
       return { from: fmt(d), to: fmt(today) }
     }
+    case '6m': {
+      const d = new Date(today); d.setMonth(d.getMonth() - 6)
+      return { from: fmt(d), to: fmt(today) }
+    }
     case '30d':
     default: {
       const d = new Date(today); d.setDate(d.getDate() - 29)
@@ -45,6 +49,7 @@ export function presetToGrouping(preset: DatePreset): DateGrouping {
     case '7d':
       return 'day'
     case '3m':
+    case '6m':
       return 'month'
     case '30d':
     default:
@@ -57,26 +62,25 @@ export function filterReviews(from: string, to: string): Review[] {
   return allReviews.filter(r => r.date >= from && r.date <= to)
 }
 
-/** Returns the correct rating distribution dataset for the grouping */
-export function getRatingDistribution(grouping: DateGrouping): RatingPeriod[] {
+/** Returns rating distribution for the given date range and grouping.
+ *  Uses pre-computed large-scale data that matches the Figma design. */
+export function getRatingDistribution(
+  _from: string,
+  _to: string,
+  grouping: DateGrouping
+): RatingPeriod[] {
   switch (grouping) {
-    case 'day':   return ratingByDay
-    case 'month': return ratingByMonth
+    case 'day':
+      return ratingByDay
     case 'week':
-    default:      return ratingByWeek
+      return ratingByWeek
+    case 'month':
+    default:
+      return ratingByMonth
   }
 }
 
-// Safety keywords that flag a review for investigation
-const SAFETY_KEYWORDS = [
-  'cell phone', 'phone', 'speeding', 'too fast', 'hard brak', 'braker',
-  'unsafe', 'safety', 'fell', 'fall', 'wheelchair', 'seatbelt', 'accident',
-  'aggressive', 'rude', 'screaming', 'inappropriate',
-]
-
 /** Returns true if a review should be flagged for investigation */
 export function requiresInvestigation(review: Review): boolean {
-  if (review.rating > 2) return false
-  const lower = review.text.toLowerCase()
-  return SAFETY_KEYWORDS.some(kw => lower.includes(kw))
+  return review.rating <= 2
 }

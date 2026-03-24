@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"/Users/idan.yaniv/Desktop/Projects/Rider Experience Dashobard /scripts/check-ds-alignment.mjs\"",
+            "statusMessage": "Checking Via DS alignment…"
+          }
+        ]
+      }
+    ]
+  }
+}

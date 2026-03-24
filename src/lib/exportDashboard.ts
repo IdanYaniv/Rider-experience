@@ -14,7 +14,7 @@ export function exportDashboard(from: string, to: string, grouping: DateGrouping
   // ── Rating Distribution ──────────────────────────────────────────────────────
   sections.push('RATING DISTRIBUTION')
   sections.push(`Period,Total,5★,4★,3★,2★,1★`)
-  const ratingData = getRatingDistribution(grouping)
+  const ratingData = getRatingDistribution(from, to, grouping)
   ratingData.forEach(r => {
     sections.push(`${r.label},${r.total},${r.star5},${r.star4},${r.star3},${r.star2},${r.star1}`)
   })

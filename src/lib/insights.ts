@@ -12,9 +12,7 @@ export interface InsightData {
 }
 
 export interface InsightSummary {
-  overallRating: string
-  topDriverShoutout: string
-  topImprovementArea: string
+  text: string
 }
 
 // Derive InsightData from filtered reviews + feedback categories
@@ -46,9 +44,21 @@ export function buildInsightData(
   }
 }
 
+function buildFallbackSummary(data: InsightData): InsightSummary {
+  const rating = data.averageRating.toFixed(2)
+  const positive = data.topPositiveCategory.label
+  const improvement = data.topImprovementCategory.label
+  const rides = data.totalRides.toLocaleString()
+  const driverPart = data.topDriverQuote
+    ? ` ${data.topDriverQuote.name} stands out as a top performer this period — consider sending them a Driver Kudos e-card to recognize their impact.`
+    : ' Consider recognizing your top-rated drivers this week with a Driver Kudos e-card.'
+  const text = `During ${data.dateLabel}, riders completed ${rides} rated trips with an average score of ${rating} out of 5.0. The most praised aspect was "${positive}", reflecting strong service in that area, while "${improvement}" remains the top opportunity for improvement. ${driverPart}`
+  return { text }
+}
+
 export async function generateInsightSummary(data: InsightData): Promise<InsightSummary> {
   const apiKey = import.meta.env.VITE_ANTHROPIC_API_KEY
-  if (!apiKey) throw new Error('VITE_ANTHROPIC_API_KEY is not set')
+  if (!apiKey) return buildFallbackSummary(data)
 
   const client = new Anthropic({
     apiKey,
@@ -58,17 +68,13 @@ export async function generateInsightSummary(data: InsightData): Promise<Insight
   const prompt = `You are writing a brief dashboard insight summary for a transportation director reviewing rider feedback data.
 
 Data for ${data.dateLabel}:
-- Total rated rides: ${data.totalRides}
+- Total rated rides: ${data.totalRides.toLocaleString()}
 - Average rating: ${data.averageRating.toFixed(2)} / 5.0
-- Top positive feedback category: "${data.topPositiveCategory.label}" (${data.topPositiveCategory.count.toLocaleString()} mentions)
+- Top positive feedback: "${data.topPositiveCategory.label}" (${data.topPositiveCategory.count.toLocaleString()} mentions)
 - Top improvement area: "${data.topImprovementCategory.label}" (${data.topImprovementCategory.count.toLocaleString()} mentions)
-${data.topDriverQuote ? `- Top driver highlight: ${data.topDriverQuote.name} — rider said: "${data.topDriverQuote.quote}"` : ''}
+${data.topDriverQuote ? `- Top driver: ${data.topDriverQuote.name} — rider said: "${data.topDriverQuote.quote}"` : ''}
 
-Write exactly 3 concise, factual sentences — one for each line. Be direct and use the specific numbers. Do not use markdown. Output only the 3 sentences, each on its own line, numbered 1. 2. 3.
-
-Line 1: Overall rating summary (mention total rides and average rating)
-Line 2: Top driver shout-out (use driver name if provided, otherwise highlight the top positive feedback category)
-Line 3: Top improvement area (mention what riders say needs improvement)`
+Write ONE flowing paragraph (3–4 sentences). Be direct, use the specific numbers, mention the top positive category AND top improvement area, include the driver name if provided, and end with a short actionable callout (e.g. sending a Driver Kudos e-card). Do not use markdown. Output only the paragraph.`
 
   const message = await client.messages.create({
     model: 'claude-haiku-4-5-20251001',
@@ -76,12 +82,7 @@ Line 3: Top improvement area (mention what riders say needs improvement)`
     messages: [{ role: 'user', content: prompt }],
   })
 
-  const raw = message.content[0].type === 'text' ? message.content[0].text : ''
-  const lines = raw.split('\n').filter(l => l.trim()).map(l => l.replace(/^\d+\.\s*/, '').trim())
+  const text = message.content[0].type === 'text' ? message.content[0].text.trim() : ''
 
-  return {
-    overallRating:        lines[0] ?? '',
-    topDriverShoutout:    lines[1] ?? '',
-    topImprovementArea:   lines[2] ?? '',
-  }
+  return { text }
 }

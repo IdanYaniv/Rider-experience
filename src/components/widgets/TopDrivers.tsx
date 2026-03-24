@@ -1,294 +1,378 @@
-import { useState } from 'react'
+// Driver Kudos widget — matches Figma "Driver kudos" section
+// Widget header icon: viacore/driver_24 — https://www.figma.com/design/ztkugWTraA7ESoivcXAJHZ/VIA-Analytics-Work-File?node-id=6379-8575
+// Clean list: name + quote + timestamp / print CTA
+// No avatar (per Figma spec)
+
+import { useState, useRef, useEffect } from 'react'
+import { createPortal } from 'react-dom'
+import { DriverWidgetIcon, DownloadIcon } from '@/components/icons/VocIcons'
 import { topDrivers } from '@/data'
-import type { Driver, KudosMotif } from '@/data'
+import type { Driver } from '@/data'
 import { WidgetCard } from './WidgetCard'
+import { WidgetPagination } from './WidgetPagination'
+import { downloadCsv } from './RatingDistribution'
+import { PrintKudosModal } from './PrintKudosModal'
 
-const PAGE_SIZE = 5
+const PAGE_SIZE = 25
 
-const MOTIFS: Record<KudosMotif, { emoji: string; tagline: string; bg: string; color: string }> = {
-  hero:    { emoji: '🦸', tagline: "You're a Hero!",    bg: 'var(--color-cert-hero-bg)',    color: 'var(--color-cert-hero-text)' },
-  captain: { emoji: '👨‍✈️', tagline: 'Aye Aye Captain!', bg: 'var(--color-cert-captain-bg)', color: 'var(--color-cert-captain-text)' },
-  heart:   { emoji: '❤️',  tagline: "You're all Heart!", bg: 'var(--color-cert-heart-bg)',   color: 'var(--color-cert-heart-text)' },
-}
+type SortValue = 'recent' | 'top' | 'az'
 
-// Scattered emoji positions — matches prototype exactly
-const EMOJI_POSITIONS = [
-  { t: '3%',  l: '5%',  r: '-15deg', s: '42px' }, { t: '2%',  l: '40%', r: '20deg',  s: '36px' },
-  { t: '5%',  l: '78%', r: '-10deg', s: '40px' }, { t: '2%',  l: '92%', r: '25deg',  s: '34px' },
-  { t: '15%', l: '2%',  r: '10deg',  s: '32px' }, { t: '14%', l: '88%', r: '-20deg', s: '38px' },
-  { t: '28%', l: '1%',  r: '30deg',  s: '36px' }, { t: '30%', l: '93%', r: '-25deg', s: '34px' },
-  { t: '45%', l: '0%',  r: '-5deg',  s: '40px' }, { t: '44%', l: '95%', r: '15deg',  s: '36px' },
-  { t: '60%', l: '2%',  r: '20deg',  s: '34px' }, { t: '58%', l: '90%', r: '-30deg', s: '38px' },
-  { t: '72%', l: '4%',  r: '-12deg', s: '36px' }, { t: '74%', l: '92%', r: '18deg',  s: '32px' },
-  { t: '85%', l: '8%',  r: '25deg',  s: '38px' }, { t: '88%', l: '45%', r: '-8deg',  s: '34px' },
-  { t: '86%', l: '80%', r: '12deg',  s: '40px' }, { t: '92%', l: '20%', r: '-22deg', s: '32px' },
-  { t: '95%', l: '60%', r: '28deg',  s: '36px' }, { t: '94%', l: '92%', r: '-15deg', s: '34px' },
-  { t: '20%', l: '15%', r: '8deg',   s: '28px' }, { t: '38%', l: '88%', r: '-18deg', s: '30px' },
-  { t: '50%', l: '8%',  r: '22deg',  s: '28px' }, { t: '68%', l: '94%', r: '-8deg',  s: '30px' },
+const SORT_OPTIONS = [
+  { value: 'recent' as SortValue, label: 'Recent' },
+  { value: 'top'    as SortValue, label: 'Top reviews' },
+  { value: 'az'     as SortValue, label: 'A → Z' },
 ]
 
-export function TopDriversWidget() {
-  const [page, setPage] = useState(1)
-  const [motifs, setMotifs] = useState<Record<string, KudosMotif>>({})
-  const [printTarget, setPrintTarget] = useState<{ driver: Driver; motif: KudosMotif } | null>(null)
+function DriverIcon() {
+  return <DriverWidgetIcon />
+}
 
-  const totalPages = Math.max(1, Math.ceil(topDrivers.length / PAGE_SIZE))
-  const safePage = Math.min(page, totalPages)
-  const pageDrivers = topDrivers.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
+function ChevronDownIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M4 6l4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
 
-  function setMotif(id: string, motif: KudosMotif) {
-    setMotifs(prev => ({ ...prev, [id]: motif }))
+function SortDropdown({
+  value,
+  onChange,
+}: {
+  value: SortValue
+  onChange: (v: SortValue) => void
+}) {
+  const [open, setOpen]   = useState(false)
+  const [pos, setPos]     = useState({ top: 0, right: 0 })
+  const [hovered, setHovered] = useState<SortValue | null>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const dropdownRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    function onMouseDown(e: MouseEvent) {
+      if (
+        !triggerRef.current?.contains(e.target as Node) &&
+        !dropdownRef.current?.contains(e.target as Node)
+      ) {
+        setOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', onMouseDown)
+    return () => document.removeEventListener('mousedown', onMouseDown)
+  }, [open])
+
+  function handleToggle() {
+    if (open) { setOpen(false); return }
+    const rect = triggerRef.current?.getBoundingClientRect()
+    if (rect) setPos({ top: rect.bottom + 4, right: window.innerWidth - rect.right })
+    setOpen(true)
   }
 
-  function handlePrint(driver: Driver) {
-    const motif = motifs[driver.id] ?? 'hero'
-    setPrintTarget({ driver, motif })
-  }
+  const currentLabel = SORT_OPTIONS.find(o => o.value === value)?.label ?? 'Sort'
 
   return (
     <>
-      <WidgetCard title="5-Star drivers" subtitle="Not all heroes wear capes" className="col-span-1">
-        <div className="divide-y divide-border">
-          {pageDrivers.map(driver => (
-            <DriverKudosCard
-              key={driver.id}
-              driver={driver}
-              selectedMotif={motifs[driver.id] ?? 'hero'}
-              onMotifChange={m => setMotif(driver.id, m)}
-              onPrint={() => handlePrint(driver)}
-            />
-          ))}
-        </div>
+      <button
+        ref={triggerRef}
+        onClick={handleToggle}
+        aria-expanded={open}
+        aria-haspopup="listbox"
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 4,
+          height: 36,
+          padding: '0 8px 0 12px',
+          border: '1px solid var(--color-border-strong)',
+          borderRadius: 8,
+          background: open ? 'var(--color-surface-overlay)' : 'var(--color-surface)',
+          color: 'var(--color-text-secondary)',
+          fontSize: 14,
+          fontWeight: 400,
+          cursor: 'pointer',
+          whiteSpace: 'nowrap',
+          transition: 'background 120ms ease',
+        }}
+        onMouseEnter={e => { e.currentTarget.style.background = 'var(--color-surface-overlay)' }}
+        onMouseLeave={e => { if (!open) e.currentTarget.style.background = 'var(--color-surface)' }}
+      >
+        {currentLabel}
+        <ChevronDownIcon />
+      </button>
 
-        {topDrivers.length > PAGE_SIZE && (
-          <div className="flex items-center justify-between mt-md pt-md border-t border-border">
-            <p className="text-xs text-text-secondary">
-              {(safePage - 1) * PAGE_SIZE + 1}–{Math.min(safePage * PAGE_SIZE, topDrivers.length)} of {topDrivers.length} drivers
-            </p>
-            <div className="flex items-center gap-xs">
-              <NavButton label="←" disabled={safePage <= 1} onClick={() => setPage(p => p - 1)} />
-              <span className="text-xs text-text-secondary">{safePage} / {totalPages}</span>
-              <NavButton label="→" disabled={safePage >= totalPages} onClick={() => setPage(p => p + 1)} />
+      {open && createPortal(
+        <div
+          ref={dropdownRef}
+          role="listbox"
+          aria-label="Sort drivers by"
+          style={{
+            position: 'fixed',
+            top: pos.top,
+            right: pos.right,
+            zIndex: 1000,
+            background: 'var(--color-surface)',
+            border: '1px solid var(--color-border)',
+            borderRadius: 8,
+            boxShadow: '0px 8px 12px rgba(21,22,26,0.15)',
+            padding: '4px 0',
+            minWidth: 160,
+          }}
+        >
+          {SORT_OPTIONS.map(({ value: v, label }) => (
+            <div
+              key={v}
+              role="option"
+              aria-selected={v === value}
+              onClick={() => { onChange(v); setOpen(false) }}
+              onMouseEnter={() => setHovered(v)}
+              onMouseLeave={() => setHovered(null)}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                padding: '7px 12px',
+                cursor: 'pointer',
+                fontSize: 14,
+                fontWeight: v === value ? 600 : 400,
+                color: v === value ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
+                background: hovered === v ? 'var(--color-surface-overlay)' : 'transparent',
+                transition: 'background 120ms ease',
+              }}
+            >
+              {label}
             </div>
-          </div>
-        )}
-      </WidgetCard>
-
-      {printTarget && (
-        <CertificateModal
-          driver={printTarget.driver}
-          motif={printTarget.motif}
-          onClose={() => setPrintTarget(null)}
-        />
+          ))}
+        </div>,
+        document.body,
       )}
     </>
   )
 }
 
-// ── Driver Kudos Card ─────────────────────────────────────────────────────────
-
-function DriverKudosCard({ driver, selectedMotif, onMotifChange, onPrint }: {
-  driver: Driver
-  selectedMotif: KudosMotif
-  onMotifChange: (m: KudosMotif) => void
-  onPrint: () => void
-}) {
+function PrintIcon() {
   return (
-    <div className="py-sm first:pt-0 last:pb-0">
-      <div className="flex items-start justify-between gap-sm mb-xs">
-        <span className="text-sm font-semibold text-text-primary">{driver.name}</span>
-        <div className="flex items-center gap-xs shrink-0">
-          {(Object.keys(MOTIFS) as KudosMotif[]).map(m => (
-            <button
-              key={m}
-              title={MOTIFS[m].tagline}
-              onClick={() => onMotifChange(m)}
-              className={[
-                'w-7 h-7 rounded text-base transition-all',
-                selectedMotif === m
-                  ? 'ring-2 ring-brand ring-offset-1 scale-110'
-                  : 'opacity-60 hover:opacity-100',
-              ].join(' ')}
-            >
-              {MOTIFS[m].emoji}
-            </button>
-          ))}
-          <button
-            onClick={onPrint}
-            className="flex items-center gap-xs text-xs font-medium text-brand hover:underline ml-xs"
-          >
-            <PrintIcon />
-            Print Kudos
-          </button>
-        </div>
-      </div>
-      <p className="text-sm text-text-secondary italic leading-relaxed line-clamp-2">
-        "{driver.quote}"
-      </p>
-      <p className="text-xs text-text-disabled mt-xs">{formatDate(driver.date)}</p>
-    </div>
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <rect x="3" y="6" width="10" height="7" rx="1" stroke="currentColor" strokeWidth="1.5"/>
+      <path d="M5 6V3h6v3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+      <path d="M5 10h6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
+      <path d="M5 12h4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
+    </svg>
   )
 }
 
-// ── Certificate Modal ─────────────────────────────────────────────────────────
 
-function CertificateModal({ driver, motif, onClose }: {
-  driver: Driver
-  motif: KudosMotif
-  onClose: () => void
-}) {
-  const m = MOTIFS[motif]
-  const printDate = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
-
-  function handlePrint() {
-    window.print()
-  }
-
-  return (
-    <>
-      {/* Print styles: only show certificate when printing */}
-      <style>{`
-        @media print {
-          body > * { display: none !important; }
-          #certificate-print-root { display: flex !important; }
-        }
-      `}</style>
-
-      {/* Screen: modal backdrop */}
-      <div
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
-        onClick={e => { if (e.target === e.currentTarget) onClose() }}
-        role="dialog"
-        aria-modal="true"
-        aria-label={`Kudos certificate for ${driver.name}`}
-      >
-        <div className="relative max-w-2xl w-full mx-lg rounded-xl overflow-hidden shadow-2xl">
-          {/* Close button */}
-          <button
-            onClick={onClose}
-            className="absolute top-sm right-sm z-10 w-8 h-8 flex items-center justify-center rounded-full bg-black/20 text-white hover:bg-black/40 transition-colors"
-            aria-label="Close"
-          >
-            ✕
-          </button>
-
-          {/* Certificate */}
-          <Certificate driver={driver} motif={motif} printDate={printDate} />
-
-          {/* Print CTA */}
-          <div className="flex justify-center py-md" style={{ background: m.bg }}>
-            <button
-              onClick={handlePrint}
-              className="flex items-center gap-xs px-lg py-sm rounded-md text-sm font-semibold transition-colors"
-              style={{ background: m.color, color: 'var(--color-on-brand)' }}
-            >
-              <PrintIcon />
-              Print certificate
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Print root — visible only when printing */}
-      <div id="certificate-print-root" style={{ display: 'none', position: 'fixed', inset: 0, zIndex: 9999 }}>
-        <Certificate driver={driver} motif={motif} printDate={printDate} />
-      </div>
-    </>
-  )
-}
-
-function Certificate({ driver, motif, printDate }: {
-  driver: Driver
-  motif: KudosMotif
-  printDate: string
-}) {
-  const m = MOTIFS[motif]
-
-  return (
-    <div
-      style={{
-        position: 'relative',
-        width: '100%',
-        background: m.bg,
-        overflow: 'hidden',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        fontFamily: 'Inter, sans-serif',
-        padding: '48px 0',
-      }}
-    >
-      {/* Scattered emoji decoration */}
-      {EMOJI_POSITIONS.map((p, i) => (
-        <div
-          key={i}
-          style={{
-            position: 'absolute',
-            top: p.t, left: p.l,
-            fontSize: p.s,
-            transform: `rotate(${p.r})`,
-            opacity: 0.7,
-            pointerEvents: 'none',
-          }}
-          aria-hidden="true"
-        >
-          {m.emoji}
-        </div>
-      ))}
-
-      {/* Content */}
-      <div style={{ position: 'relative', zIndex: 2, textAlign: 'center', padding: '0 60px', maxWidth: 640 }}>
-        <div style={{ fontSize: 18, fontWeight: 600, color: m.color, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 8 }}>
-          5-Star Driver Recognition
-        </div>
-        <div style={{ fontSize: 32, fontWeight: 800, color: m.color, marginBottom: 8 }}>
-          {m.tagline}
-        </div>
-        <div style={{ fontSize: 14, color: m.color, opacity: 0.7, marginBottom: 36 }}>
-          Suffolk County Transit — City 778
-        </div>
-        <div style={{ width: 120, height: 3, background: m.color, margin: '0 auto 36px', borderRadius: 2, opacity: 0.4 }} />
-        <div style={{ fontSize: 40, fontWeight: 800, color: m.color, marginBottom: 28 }}>
-          {driver.name}
-        </div>
-        <div style={{ fontSize: 22, color: m.color, lineHeight: 1.7, fontStyle: 'italic', marginBottom: 28, opacity: 0.85 }}>
-          "{driver.quote}"
-        </div>
-        <div style={{ fontSize: 17, color: m.color, fontWeight: 600, marginBottom: 36 }}>
-          This rave review was posted on {formatDate(driver.date)}
-        </div>
-        <div style={{ width: 120, height: 3, background: m.color, margin: '0 auto 24px', borderRadius: 2, opacity: 0.4 }} />
-        <div style={{ fontSize: 13, color: m.color, opacity: 0.5 }}>
-          Printed from Rider Experience Dashboard · {printDate}
-        </div>
-      </div>
-    </div>
-  )
-}
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
-
-function NavButton({ label, disabled, onClick }: { label: string; disabled: boolean; onClick: () => void }) {
+function ExportButton({ onClick }: { onClick: () => void }) {
+  const [hovered, setHovered] = useState(false)
   return (
     <button
       onClick={onClick}
-      disabled={disabled}
-      className="w-7 h-7 rounded text-xs font-medium text-text-secondary hover:bg-surface-overlay disabled:text-text-disabled disabled:cursor-not-allowed transition-colors"
+      aria-label="Export driver kudos as CSV"
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      style={{
+        width: 36,
+        height: 36,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        border: 'none',
+        borderRadius: 8,
+        background: hovered ? 'var(--color-surface-overlay)' : 'transparent',
+        color: 'var(--color-text-secondary)',
+        cursor: 'pointer',
+        transition: 'background 120ms ease',
+      }}
     >
-      {label}
+      <DownloadIcon width={20} height={20} />
     </button>
   )
 }
 
-function PrintIcon() {
+export function TopDriversWidget() {
+  const [page, setPage]   = useState(1)
+  const [sortBy, setSortBy] = useState<SortValue>('recent')
+
+  const sortedDrivers =
+    sortBy === 'az'  ? [...topDrivers].sort((a, b) => a.name.localeCompare(b.name)) :
+    sortBy === 'top' ? [...topDrivers] :
+    [...topDrivers].sort((a, b) => b.date.localeCompare(a.date))
+
+  const totalPages = Math.max(1, Math.ceil(sortedDrivers.length / PAGE_SIZE))
+  const safePage = Math.min(page, totalPages)
+  const pageDrivers = sortedDrivers.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
+
+  function handleExport() {
+    const rows = sortedDrivers.map(d => `${d.name},${d.date},"${d.quote}"`)
+    downloadCsv(['Name,Date,Quote', ...rows].join('\n'), 'top-drivers.csv')
+  }
+
   return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <polyline points="6 9 6 2 18 2 18 9" />
-      <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
-      <rect x="6" y="14" width="12" height="8" />
-    </svg>
+    <WidgetCard
+      title={`5 stars rating drivers (${topDrivers.length})`}
+      subtitle="Not all heroes wear capes"
+      icon={<DriverIcon />}
+      bodyStyle={{ padding: '0 16px 16px 16px' }}
+      actions={
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <SortDropdown
+            value={sortBy}
+            onChange={v => { setSortBy(v); setPage(1) }}
+          />
+          <ExportButton onClick={handleExport} />
+        </div>
+      }
+    >
+      <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+        {/* Scrollable driver list */}
+        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', paddingTop: 16 }}>
+          {pageDrivers.map((driver, i) => (
+            <DriverRow key={driver.id} driver={driver} isFirst={i === 0} />
+          ))}
+        </div>
+
+        <WidgetPagination page={safePage} totalPages={totalPages} onPageChange={setPage} />
+      </div>
+    </WidgetCard>
   )
 }
+
+// ── Emoji Burst ────────────────────────────────────────────────────────────────
+
+const EMOJI_POOL = ['😊', '🫐', '💙', '🐐', '✋', '🤝', '❤️', '⭐', '✨', '🌟']
+
+interface Particle { emoji: string; tx: number; ty: number; rot: number; delay: number }
+
+function makeParticles(count = 3): Particle[] {
+  const pool = [...EMOJI_POOL]
+  const emojis: string[] = []
+  for (let i = 0; i < count; i++) {
+    const idx = Math.floor(Math.random() * pool.length)
+    emojis.push(pool.splice(idx, 1)[0])
+  }
+  // Spread angles: fan upward from -70° to +70° off vertical, with per-particle jitter
+  return emojis.map((emoji, i) => {
+    const baseAngleDeg = -70 + (140 / (count - 1)) * i
+    const jitterDeg = (Math.random() - 0.5) * 22
+    const angleRad = (baseAngleDeg + jitterDeg) * (Math.PI / 180)
+    const distance = 65 + Math.random() * 35 // 65–100 px
+    return {
+      emoji,
+      tx: Math.sin(angleRad) * distance,
+      ty: -Math.cos(angleRad) * distance, // negative = upward in screen coords
+      rot: (Math.random() - 0.5) * 52,    // –26° to +26° rotation
+      delay: i * 35 + Math.random() * 15,
+    }
+  })
+}
+
+function EmojiBurst({ x, y, particles }: { x: number; y: number; particles: Particle[] }) {
+  return (
+    <div
+      aria-hidden="true"
+      style={{ position: 'fixed', left: x, top: y, pointerEvents: 'none', zIndex: 1000 }}
+    >
+      {particles.map((p, i) => (
+        <span
+          key={i}
+          className="emoji-burst-particle"
+          style={{
+            '--tx': `${p.tx}px`,
+            '--ty': `${p.ty}px`,
+            '--rot': `${p.rot}deg`,
+            animationDelay: `${p.delay}ms`,
+          } as React.CSSProperties}
+        >
+          {p.emoji}
+        </span>
+      ))}
+    </div>
+  )
+}
+
+// ── Driver Row ─────────────────────────────────────────────────────────────────
+
+function DriverRow({ driver, isFirst }: { driver: Driver; isFirst: boolean }) {
+  const [hovered, setHovered] = useState(false)
+  const [modalOpen, setModalOpen] = useState(false)
+  const [burst, setBurst] = useState<{ id: number; x: number; y: number; particles: Particle[] } | null>(null)
+  const burstIdRef = useRef(0)
+
+  function fireBurst(e: React.MouseEvent) {
+    burstIdRef.current += 1
+    const id = burstIdRef.current
+    setBurst({ id, x: e.clientX, y: e.clientY, particles: makeParticles(3) })
+    setTimeout(() => setBurst(b => b?.id === id ? null : b), 1400)
+  }
+
+  return (
+    <>
+      <div
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+        style={{
+          borderTop: isFirst ? 'none' : '1px solid var(--color-border)',
+          padding: isFirst ? '0 0 10px 0' : '10px 0',
+        }}
+      >
+        {/* Name row — right slot is always 24px tall to prevent jump */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
+          <span style={{
+            fontSize: 14,
+            fontWeight: 600,
+            color: hovered ? 'var(--color-text-primary)' : '#42474f',
+            textDecoration: hovered ? 'underline' : 'none',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+            transition: 'color 120ms ease',
+          }}>
+            {driver.name}
+          </span>
+
+          {/* Fixed-height right slot — prevents layout jump on hover */}
+          <div style={{ height: 24, display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+            {hovered ? (
+              <button
+                onClick={() => setModalOpen(true)}
+                onMouseEnter={fireBurst}
+                style={{
+                  height: 24,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  borderRadius: 8,
+                  padding: '0 8px',
+                  background: 'var(--color-surface-overlay)',
+                  color: 'var(--color-text-secondary)',
+                  fontSize: 12,
+                  fontWeight: 600,
+                  border: 'none',
+                  cursor: 'pointer',
+                }}
+              >
+                <PrintIcon />
+                Print Kudos
+              </button>
+            ) : (
+              <span style={{ fontSize: 12, color: 'var(--color-text-disabled)', lineHeight: '16px' }}>
+                {formatDate(driver.date)}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <p style={{ fontSize: 14, color: 'var(--color-text-secondary)', lineHeight: '20px', margin: 0 }}>
+          {driver.quote}
+        </p>
+      </div>
+
+      {burst && <EmojiBurst key={burst.id} x={burst.x} y={burst.y} particles={burst.particles} />}
+      {modalOpen && <PrintKudosModal driver={driver} onClose={() => setModalOpen(false)} />}
+    </>
+  )
+}
+
+// ── Helpers ────────────────────────────────────────────────────────────────────
 
 function formatDate(isoDate: string): string {
   return new Date(isoDate + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })

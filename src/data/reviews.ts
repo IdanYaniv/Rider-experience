@@ -1,8 +1,91 @@
 import type { Review } from './types'
 
+// ── Synthetic review generator ─────────────────────────────────────────────
+// Produces deterministic reviews distributed across dates to hit:
+//   7D  (Mar 10–16): ~65 reviews
+//   30D (Feb 16–Mar 16): ~250 reviews
+//   3M  (Dec 16–Mar 16): ~750 reviews
+
+const SYNTH_TEXTS: Array<{ rating: 1|2|3|4|5; text: string; driverName?: string }> = [
+  { rating: 5, text: "Driver was incredibly kind and patient — made my day.", driverName: "Marcus" },
+  { rating: 5, text: "On time and professional as always.", driverName: "Linda" },
+  { rating: 5, text: "Very smooth and safe ride, thank you!", driverName: "Robert" },
+  { rating: 5, text: "Driver helped me with my bag and was so courteous.", driverName: "Sandra" },
+  { rating: 5, text: "Arrived exactly on time. Clean bus, great driver." },
+  { rating: 5, text: "Such a pleasant experience. Driver was cheerful and helpful.", driverName: "Tony" },
+  { rating: 5, text: "Really appreciate the safe driving. Felt very comfortable." },
+  { rating: 5, text: "Driver waited patiently while I gathered my things." },
+  { rating: 5, text: "Best driver I've had. Very professional.", driverName: "Carol" },
+  { rating: 5, text: "Got me to my appointment on time despite traffic.", driverName: "Dennis" },
+  { rating: 5, text: "Always arrives on time and is so friendly.", driverName: "Patricia" },
+  { rating: 5, text: "Made me feel very welcome. Great attitude.", driverName: "Harold" },
+  { rating: 5, text: "Perfect ride. Comfortable and on schedule.", driverName: "Angela" },
+  { rating: 5, text: "Driver was so helpful getting me in and out.", driverName: "Walter" },
+  { rating: 5, text: "Loved the ride! Very smooth and safe driving all the way." },
+  { rating: 4, text: "Good ride, only minor delay at pickup." },
+  { rating: 4, text: "Driver was friendly, bus was slightly warm." },
+  { rating: 4, text: "On time and safe. Would have been 5 stars but route was long." },
+  { rating: 4, text: "Pleasant driver, smooth trip overall." },
+  { rating: 4, text: "Good service, driver was courteous." },
+  { rating: 4, text: "Reliable and polite. Minor detour but no complaints.", driverName: "Victor" },
+  { rating: 4, text: "On time and helpful. Vehicle was clean." },
+  { rating: 4, text: "Good service overall. Friendly driver." },
+  { rating: 3, text: "Ride was okay but pickup was 10 minutes late." },
+  { rating: 3, text: "Driver was fine but took a longer route than usual." },
+  { rating: 3, text: "Average experience. Bus was a little cold." },
+  { rating: 2, text: "Driver seemed distracted and missed my stop." },
+  { rating: 2, text: "Late pickup with no notification. Frustrating." },
+  { rating: 1, text: "Driver was rude when I asked about the route." },
+  { rating: 1, text: "Dropped off at the wrong location. Had to walk." },
+]
+
+function generateSyntheticReviews(): Review[] {
+  const results: Review[] = []
+  // Dates to cover: Dec 16 2025 → Mar 9 2026 (pre-existing reviews cover Mar 9 – Mar 15)
+  // We also add more in the 7D window (Mar 10–16) to reach ~65 total
+  const schedule: Array<{ date: string; count: number }> = []
+
+  // 7D window (Mar 10–16) — needs ~49 more to reach 65 (16 already in seed data)
+  const week7 = ['2026-03-10','2026-03-11','2026-03-12','2026-03-13','2026-03-14','2026-03-15','2026-03-16']
+  week7.forEach((d, i) => schedule.push({ date: d, count: [7,7,8,8,7,6,6][i] }))
+
+  // Feb 16–Mar 9 (remaining 30D window, ~7/day × 22 days = 154)
+  const feb16toMar9 = [
+    '2026-03-09','2026-03-08','2026-03-07','2026-03-06','2026-03-05','2026-03-04','2026-03-03',
+    '2026-03-02','2026-03-01','2026-02-28','2026-02-27','2026-02-26','2026-02-25','2026-02-24',
+    '2026-02-23','2026-02-22','2026-02-21','2026-02-20','2026-02-19','2026-02-18','2026-02-17','2026-02-16',
+  ]
+  feb16toMar9.forEach(d => schedule.push({ date: d, count: 7 }))
+
+  // Dec 16 2025–Feb 15 2026 (3M window, ~6/day × 62 days = 372)
+  const start = new Date('2025-12-16')
+  const end = new Date('2026-02-15')
+  const d = new Date(start)
+  while (d <= end) {
+    schedule.push({ date: d.toISOString().slice(0, 10), count: 6 })
+    d.setDate(d.getDate() + 1)
+  }
+
+  let id = 200
+  for (const { date, count } of schedule) {
+    for (let i = 0; i < count; i++) {
+      const tmpl = SYNTH_TEXTS[(id * 7 + i * 13) % SYNTH_TEXTS.length]
+      results.push({
+        id: `s${id++}`,
+        rating: tmpl.rating,
+        date,
+        riderEmail: `rider-s${id}@suffolk.via.placeholder`,
+        text: tmpl.text,
+        driverName: tmpl.driverName,
+      })
+    }
+  }
+  return results
+}
+
 // Realistic Suffolk County SCAT rider reviews
 // Dates span the last 90 days from 2026-03-16
-export const allReviews: Review[] = [
+const seedReviews: Review[] = [
   { id: 'r01', rating: 3, date: '2026-03-15', riderEmail: 'rider-01@suffolk.via.placeholder', text: "It was an alright ride, he seemed quite rude at the end" },
   { id: 'r02', rating: 1, date: '2026-03-15', riderEmail: 'rider-02@suffolk.via.placeholder', text: "Driver very loud and opinionated. Screaming at other drivers with her window open constantly", driverName: 'Diane M.' },
   { id: 'r03', rating: 4, date: '2026-03-14', riderEmail: 'rider-03@suffolk.via.placeholder', text: "You're getting better with the seatbelts" },
@@ -64,3 +147,5 @@ export const allReviews: Review[] = [
   { id: 'r59', rating: 5, date: '2026-02-06', riderEmail: 'rider-59@suffolk.via.placeholder', text: "Tracy was a wonderful driver, very safe while driving", driverName: 'Tracy' },
   { id: 'r60', rating: 2, date: '2026-02-05', riderEmail: 'rider-60@suffolk.via.placeholder', text: "Late pickup by 25 minutes with no notification." },
 ]
+
+export const allReviews: Review[] = [...seedReviews, ...generateSyntheticReviews()]
