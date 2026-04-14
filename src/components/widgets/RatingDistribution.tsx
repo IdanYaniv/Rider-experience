@@ -370,7 +370,7 @@ export function RatingDistributionWidget() {
   return (
     <WidgetCard
       title={`Rating distribution (${total.toLocaleString()})`}
-      subtitle="Distribution of submitted rider ratings"
+      subtitle="Ride ratings by time period"
       icon={<StarIcon />}
       className="lg:col-span-2"
       actions={

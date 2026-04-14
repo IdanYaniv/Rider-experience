@@ -7,6 +7,16 @@ export { topDrivers } from './drivers'
 import type { DatePreset, DateGrouping, RatingPeriod, Review } from './types'
 import { allReviews } from './reviews'
 import { ratingByDay, ratingByWeek, ratingByMonth } from './ratingDistribution'
+import { topDrivers } from './drivers'
+
+/** All unique driver names for search autocomplete — from kudos list + review driverName fields */
+export function getSearchSuggestions(): string[] {
+  const fromDrivers = topDrivers.map(d => d.name)
+  const fromReviews = allReviews
+    .map(r => r.driverName)
+    .filter((n): n is string => !!n)
+  return [...new Set([...fromDrivers, ...fromReviews])].sort()
+}
 
 // ── Date range helpers ────────────────────────────────────────────────────────
 
@@ -65,8 +75,8 @@ export function filterReviews(from: string, to: string): Review[] {
 /** Returns rating distribution for the given date range and grouping.
  *  Uses pre-computed large-scale data that matches the Figma design. */
 export function getRatingDistribution(
-  _from: string,
-  _to: string,
+  from: string,
+  to: string,
   grouping: DateGrouping
 ): RatingPeriod[] {
   switch (grouping) {
@@ -75,8 +85,12 @@ export function getRatingDistribution(
     case 'week':
       return ratingByWeek
     case 'month':
-    default:
-      return ratingByMonth
+    default: {
+      const fromDate = new Date(from)
+      const firstComplete = new Date(fromDate.getFullYear(), fromDate.getMonth() + 1, 1)
+      const startStr = firstComplete.toISOString().slice(0, 10)
+      return ratingByMonth.filter(p => p.date >= startStr && p.date <= to)
+    }
   }
 }
 

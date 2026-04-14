@@ -1,8 +1,8 @@
 // Print Kudos Modal — triggered from TopDrivers widget
-// Emoji selector → pastel bg + emoji frame → AI kudos sentence (editable) → A4 print
+// Emoji selector → pastel bg + emoji frame → editable kudos title → rider quote (primary) → A4 print
 
-import { useState, useRef, useEffect, useCallback } from 'react'
-import Anthropic from '@anthropic-ai/sdk'
+import { useState, useRef, useEffect } from 'react'
+import { EditIcon } from '@/components/icons/VocIcons'
 import type { Driver } from '@/data'
 
 // ── Emoji config ──────────────────────────────────────────────────────────────
@@ -12,77 +12,57 @@ interface KudosEmoji {
   label: string
   bg: string
   frameEmojis: [string, string, string]
-  tone: string
+  tagline: (name: string) => string
 }
 
 const KUDOS_EMOJIS: KudosEmoji[] = [
-  { emoji: '⭐', label: 'Star',    bg: '#FFFDE7', frameEmojis: ['✨', '🌟', '⭐'], tone: 'a shining star — brilliant, radiant, and outstanding' },
-  { emoji: '❤️', label: 'Heart',   bg: '#FFE4E6', frameEmojis: ['💙', '❤️', '😊'], tone: 'warm-hearted and deeply caring — someone whose humanity shines through' },
-  { emoji: '🦄', label: 'Unicorn', bg: '#F3E8FF', frameEmojis: ['✨', '🌟', '🦄'], tone: 'a rare and magical find — one-of-a-kind and impossible to replicate' },
-  { emoji: '👑', label: 'Crown',   bg: '#FEF3C7', frameEmojis: ['⭐', '✨', '👑'], tone: 'royalty-level service — the gold standard, leading by example' },
-  { emoji: '🐐', label: 'GOAT',    bg: '#E8F5E9', frameEmojis: ['🤝', '⭐', '🐐'], tone: 'the Greatest Of All Time — legendary, unmatched, the very best' },
-  { emoji: '🙌', label: 'Praise',  bg: '#FFF3E0', frameEmojis: ['✋', '🤝', '🙌'], tone: 'worthy of a standing ovation — truly deserving of recognition and applause' },
-  { emoji: '🥰', label: 'Love',    bg: '#FFF0F3', frameEmojis: ['💙', '❤️', '😊'], tone: 'beloved and cherished — going far beyond duty with genuine affection' },
+  {
+    emoji: '⭐',
+    label: 'Star',
+    bg: '#FFFDE7',
+    frameEmojis: ['✨', '🌟', '⭐'],
+    tagline: name => `${name}, you make every ride shine.`,
+  },
+  {
+    emoji: '❤️',
+    label: 'Heart',
+    bg: '#FFE4E6',
+    frameEmojis: ['💙', '❤️', '😊'],
+    tagline: name => `${name}, riders feel your care on every mile.`,
+  },
+  {
+    emoji: '🦄',
+    label: 'Unicorn',
+    bg: '#F3E8FF',
+    frameEmojis: ['✨', '🌟', '🦄'],
+    tagline: name => `${name}, you're one of a kind.`,
+  },
+  {
+    emoji: '👑',
+    label: 'Crown',
+    bg: '#FEF3C7',
+    frameEmojis: ['⭐', '✨', '👑'],
+    tagline: name => `${name}, you set the gold standard.`,
+  },
+  {
+    emoji: '🙌',
+    label: 'Praise',
+    bg: '#FFF3E0',
+    frameEmojis: ['✋', '🤝', '🙌'],
+    tagline: name => `${name}, you truly deserve a standing ovation.`,
+  },
 ]
 
-// Varied fallback templates (offline / no API key)
-const FALLBACK_TEMPLATES = [
-  (d: Driver, e: KudosEmoji) => `${d.riderName} experienced something truly ${e.tone.split('—')[0].trim()} — the kind of ride that makes transit feel human again.`,
-  (d: Driver, e: KudosEmoji) => `${d.riderName}'s kind words say it all: this is what ${e.tone.split('—')[0].trim()} service looks like in action.`,
-  (d: Driver, e: KudosEmoji) => `A moment worth celebrating — ${d.riderName} rode with someone who is truly ${e.tone.split('—')[0].trim()}.`,
-  (d: Driver, e: KudosEmoji) => `${d.riderName} said it best: this driver's dedication and care make every ride feel ${e.tone.split('—')[0].trim()}.`,
-  (d: Driver, e: KudosEmoji) => `${d.riderName} experienced the difference that a ${e.tone.split('—')[0].trim()} driver makes — and wanted the whole team to know.`,
-]
+// ── Feature flag ─────────────────────────────────────────────────────────────
+// Set to true to restore: editable kudos tagline, regular-weight quote, full rider name
+const SHOW_KUDOS_TAGLINE = false
 
 function formatDate(isoDate: string) {
   return new Date(isoDate + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
 }
 
-// ── AI generation ─────────────────────────────────────────────────────────────
-
-async function generateKudosSentence(
-  driver: Driver,
-  emojiEntry: KudosEmoji,
-  variation: number,
-): Promise<string> {
-  const apiKey = import.meta.env.VITE_ANTHROPIC_API_KEY
-  if (!apiKey) throw new Error('VITE_ANTHROPIC_API_KEY is not set')
-
-  const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true })
-
-  const variationInstructions = [
-    "Lead with the impact the rider felt.",
-    "Open with the date as a milestone moment.",
-    "Start with a metaphor that matches the theme's tone.",
-    "Open with the rider's name expressing gratitude.",
-    "Lead with the specific thing the driver did well.",
-  ]
-  const variationSeed = variationInstructions[(variation - 1) % variationInstructions.length]
-
-  const prompt = `Generate a warm, celebratory kudos sentence for a transit driver.
-
-Rider's feedback: "${driver.quote}"
-Rider name: ${driver.riderName}
-Date: ${formatDate(driver.date)}
-Kudos theme: "${emojiEntry.label}" — write as if this person is ${emojiEntry.tone}.
-
-Rules:
-- ONE sentence only
-- Do NOT include the driver's name (it is displayed separately above this text)
-- Naturally incorporate: what the driver specifically did well (from the feedback) and the rider's name
-- Let the "${emojiEntry.label}" theme subtly shape the language — don't force the word in, let it breathe through the tone
-- Structure hint: ${variationSeed}
-- Make it feel like a genuine public recognition award
-
-Output only the sentence. Nothing else.`
-
-  const message = await client.messages.create({
-    model: 'claude-haiku-4-5-20251001',
-    max_tokens: 200,
-    messages: [{ role: 'user', content: prompt }],
-  })
-
-  return message.content[0].type === 'text' ? message.content[0].text.trim() : ''
+function firstName(fullName: string) {
+  return fullName.split(' ')[0]
 }
 
 // ── Print ─────────────────────────────────────────────────────────────────────
@@ -119,11 +99,10 @@ function printKudosCard(driver: Driver, emoji: KudosEmoji, kudosText: string) {
     .frame-col { font-size: 22px; display: flex; flex-direction: column; justify-content: space-around; padding: 0 12px; line-height: 2; }
     .content { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px 24px; text-align: center; gap: 20px; }
     .hero-emoji { font-size: 120px; line-height: 1; display: block; }
-    .driver-name { font-size: 32px; font-weight: 900; color: #222429; }
-    .kudos-text { font-size: 22px; font-weight: 700; font-style: italic; color: #222429; line-height: 1.5; max-width: 520px; }
-    .rider-quote { font-size: 14px; font-style: italic; color: #222429; line-height: 1.6; max-width: 420px; }
-    .meta { font-size: 14px; color: #6C7380; display: flex; flex-direction: column; gap: 4px; }
+    .kudos-title { font-size: 24px; font-weight: 700; font-style: italic; color: #222429; line-height: 1.4; max-width: 520px; }
     .divider { width: 60px; height: 2px; background: rgba(0,0,0,0.15); margin: 0 auto; }
+    .rider-quote { font-size: 18px; font-style: italic; color: #222429; line-height: 1.6; max-width: 460px; ${!SHOW_KUDOS_TAGLINE ? 'font-weight: 700;' : ''} }
+    .meta { font-size: 14px; color: #6C7380; display: flex; flex-direction: column; gap: 4px; }
   </style>
 </head>
 <body>
@@ -133,12 +112,11 @@ function printKudosCard(driver: Driver, emoji: KudosEmoji, kudosText: string) {
       <div class="frame-col">${frameSide.map(e => `<span>${e}</span>`).join('')}</div>
       <div class="content">
         <span class="hero-emoji">${emoji.emoji}</span>
-        <div class="driver-name">${driver.name}</div>
-        <div class="kudos-text">${kudosText}</div>
+        <div class="kudos-title">${kudosText}</div>
         <div class="divider"></div>
         <div class="rider-quote">"${driver.quote}"</div>
         <div class="meta">
-          <span>— ${driver.riderName}</span>
+          <span>— ${SHOW_KUDOS_TAGLINE ? driver.riderName : firstName(driver.riderName)}</span>
           <span>${formatDate(driver.date)}</span>
         </div>
       </div>
@@ -152,149 +130,7 @@ function printKudosCard(driver: Driver, emoji: KudosEmoji, kudosText: string) {
   win.document.close()
 }
 
-// ── Pencil icon ────────────────────────────────────────────────────────────────
-
-function PencilIcon() {
-  return (
-    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path d="M11.5 2.5a1.414 1.414 0 0 1 2 2L5 13H3v-2L11.5 2.5z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  )
-}
-
-// ── Frame preview (modal) ─────────────────────────────────────────────────────
-
-function EmojiFramePreview({
-  emoji,
-  driver,
-  kudosText,
-  loading,
-  kudosRef,
-}: {
-  emoji: KudosEmoji
-  driver: Driver
-  kudosText: string
-  loading: boolean
-  kudosRef: React.RefObject<HTMLDivElement | null>
-}) {
-  const frameRow  = Array.from({ length: 18 }, (_, i) => emoji.frameEmojis[i % 3])
-  const frameSide = Array.from({ length: 8  }, (_, i) => emoji.frameEmojis[i % 3])
-
-  return (
-    <div style={{ background: emoji.bg, borderRadius: 12, overflow: 'hidden', border: '1px solid rgba(0,0,0,0.06)' }}>
-      {/* Top frame row */}
-      <div style={{ display: 'flex', justifyContent: 'space-around', padding: '8px 16px', fontSize: 18 }}>
-        {frameRow.map((e, i) => <span key={i}>{e}</span>)}
-      </div>
-
-      {/* Middle */}
-      <div style={{ display: 'flex', alignItems: 'stretch' }}>
-        {/* Left column */}
-        <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-around', padding: '0 10px', fontSize: 18, lineHeight: 2 }}>
-          {frameSide.map((e, i) => <span key={i}>{e}</span>)}
-        </div>
-
-        {/* Content */}
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', padding: '24px 16px', gap: 14 }}>
-
-          {/* Hero emoji */}
-          <span style={{ fontSize: 72, lineHeight: 1 }}>{emoji.emoji}</span>
-
-          {/* Driver name — top of text hierarchy */}
-          <span style={{ fontSize: 22, fontWeight: 900, color: '#222429' }}>{driver.name}</span>
-
-          {/* AI kudos sentence — below driver name, no driver name in copy */}
-          {loading ? (
-            <div style={{ width: '63%', height: 88, borderRadius: 8, background: 'rgba(0,0,0,0.08)', animation: 'pulse 1.2s ease-in-out infinite' }} />
-          ) : (
-            <div style={{ position: 'relative', width: '63%', height: 88, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              {/*
-                key={kudosText} forces a remount when AI generates new text,
-                so the div always initialises with the correct content.
-                User edits only mutate DOM innerText (not kudosText state),
-                so edits are preserved between renders.
-              */}
-              <div
-                key={kudosText}
-                ref={(el) => {
-                  kudosRef.current = el
-                  if (el) el.innerText = kudosText
-                }}
-                contentEditable
-                suppressContentEditableWarning
-                style={{
-                  fontSize: 17,
-                  fontWeight: 700,
-                  fontStyle: 'italic',
-                  color: '#222429',
-                  lineHeight: 1.55,
-                  outline: 'none',
-                  borderRadius: 6,
-                  padding: '4px 24px 4px 6px',
-                  cursor: 'text',
-                  transition: 'background 120ms',
-                  textAlign: 'center',
-                  width: '100%',
-                  overflow: 'hidden',
-                }}
-                onFocus={e => { (e.currentTarget as HTMLDivElement).style.background = 'rgba(0,0,0,0.04)' }}
-                onBlur={e => { (e.currentTarget as HTMLDivElement).style.background = 'transparent' }}
-              />
-              {/* Pencil — always visible, signals editability without a border */}
-              <span
-                title="Click to edit"
-                style={{
-                  position: 'absolute',
-                  top: 6,
-                  right: 4,
-                  color: 'var(--color-text-disabled)',
-                  display: 'flex',
-                  pointerEvents: 'none',
-                }}
-              >
-                <PencilIcon />
-              </span>
-            </div>
-          )}
-
-          <div style={{ width: 48, height: 2, background: 'rgba(0,0,0,0.15)', borderRadius: 1 }} />
-
-          {/* Rider quote — DS primary color for legibility */}
-          <p style={{ fontSize: 13, color: 'var(--color-text-primary)', lineHeight: 1.6, maxWidth: 380, margin: 0, fontStyle: 'italic' }}>
-            "{driver.quote}"
-          </p>
-
-          <span style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>— {driver.riderName}</span>
-        </div>
-
-        {/* Right column */}
-        <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-around', padding: '0 10px', fontSize: 18, lineHeight: 2 }}>
-          {frameSide.map((e, i) => <span key={i}>{e}</span>)}
-        </div>
-      </div>
-
-      {/* Bottom frame row */}
-      <div style={{ display: 'flex', justifyContent: 'space-around', padding: '8px 16px', fontSize: 18 }}>
-        {frameRow.map((e, i) => <span key={i}>{e}</span>)}
-      </div>
-    </div>
-  )
-}
-
 // ── Icons ─────────────────────────────────────────────────────────────────────
-
-function DiceIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <rect x="1.5" y="1.5" width="13" height="13" rx="2.5" stroke="currentColor" strokeWidth="1.5"/>
-      <circle cx="5" cy="5" r="1" fill="currentColor"/>
-      <circle cx="11" cy="5" r="1" fill="currentColor"/>
-      <circle cx="8" cy="8" r="1" fill="currentColor"/>
-      <circle cx="5" cy="11" r="1" fill="currentColor"/>
-      <circle cx="11" cy="11" r="1" fill="currentColor"/>
-    </svg>
-  )
-}
 
 function PrintIcon() {
   return (
@@ -315,18 +151,152 @@ function CloseIcon() {
   )
 }
 
+// ── Editable kudos title ──────────────────────────────────────────────────────
+
+function EditableKudosTitle({
+  initialText,
+  kudosRef,
+}: {
+  initialText: string
+  kudosRef: React.RefObject<HTMLDivElement | null>
+}) {
+  const [focused, setFocused] = useState(false)
+  const [hovered, setHovered] = useState(false)
+
+  // Idle: disabled (extra-weak); active: primary (strong)
+  const iconColor = focused || hovered ? 'var(--color-text-primary)' : 'var(--color-text-disabled)'
+
+  return (
+    /*
+     * Balancing layout: invisible left spacer = (icon 20px + gap 16px) = 36px
+     * so the text is perfectly centered, and the icon sits 16px to its right.
+     */
+    <div
+      style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+    >
+      {/* Left spacer — mirrors icon+gap on the right to keep text centered */}
+      <div style={{ width: 36, flexShrink: 0 }} />
+
+      <div
+        key={initialText}
+        ref={el => { kudosRef.current = el; if (el) el.innerText = initialText }}
+        contentEditable
+        suppressContentEditableWarning
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        style={{
+          display: 'inline-block',
+          fontSize: 17,
+          fontWeight: 700,
+          fontStyle: 'italic',
+          color: 'var(--color-text-primary)',
+          lineHeight: 1.55,
+          textAlign: 'center',
+          outline: 'none',
+          borderRadius: 6,
+          padding: '6px 8px',
+          cursor: 'text',
+          whiteSpace: 'nowrap',
+          border: focused
+            ? '1.5px solid var(--color-brand)'
+            : hovered
+            ? '1px solid var(--color-text-secondary)'
+            : '1px solid transparent',
+          transition: 'border-color 120ms ease',
+        }}
+      />
+
+      {/* Edit icon — 16px to the right of the text */}
+      <span
+        title="Click to edit"
+        style={{ marginLeft: 16, flexShrink: 0, color: iconColor, display: 'flex', pointerEvents: 'none', transition: 'color 120ms ease' }}
+      >
+        <EditIcon width={20} height={20} />
+      </span>
+    </div>
+  )
+}
+
+// ── Frame preview (modal) ─────────────────────────────────────────────────────
+
+function EmojiFramePreview({
+  emoji,
+  driver,
+  kudosRef,
+}: {
+  emoji: KudosEmoji
+  driver: Driver
+  kudosRef: React.RefObject<HTMLDivElement | null>
+}) {
+  const frameRow  = Array.from({ length: 18 }, (_, i) => emoji.frameEmojis[i % 3])
+  const frameSide = Array.from({ length: 8  }, (_, i) => emoji.frameEmojis[i % 3])
+  const initialText = emoji.tagline(driver.name)
+
+  return (
+    <div style={{ background: emoji.bg, borderRadius: 12, overflow: 'hidden', border: '1px solid rgba(0,0,0,0.06)' }}>
+      {/* Top frame row */}
+      <div style={{ display: 'flex', justifyContent: 'space-around', padding: '8px 16px', fontSize: 18 }}>
+        {frameRow.map((e, i) => <span key={i}>{e}</span>)}
+      </div>
+
+      {/* Middle */}
+      <div style={{ display: 'flex', alignItems: 'stretch' }}>
+        {/* Left column */}
+        <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-around', padding: '0 10px', fontSize: 18, lineHeight: 2 }}>
+          {frameSide.map((e, i) => <span key={i}>{e}</span>)}
+        </div>
+
+        {/* Content */}
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', padding: '36px 16px', gap: 20 }}>
+
+          {/* Hero emoji */}
+          <span style={{ fontSize: 72, lineHeight: 1 }}>{emoji.emoji}</span>
+
+          {/* Kudos title — driver name only, or editable tagline when flag is on */}
+          {SHOW_KUDOS_TAGLINE
+            ? <EditableKudosTitle initialText={initialText} kudosRef={kudosRef} />
+            : <p style={{ fontSize: 17, fontWeight: 700, fontStyle: 'italic', color: 'var(--color-text-primary)', lineHeight: 1.55, textAlign: 'center', margin: 0 }}>{driver.name}</p>
+          }
+
+          <div style={{ width: 48, height: 2, background: 'rgba(0,0,0,0.15)', borderRadius: 1 }} />
+
+          {/* Rider quote — primary content */}
+          <p style={{
+            fontSize: 16,
+            fontStyle: 'italic',
+            color: 'var(--color-text-primary)',
+            lineHeight: 1.65,
+            maxWidth: 400,
+            margin: 0,
+            fontWeight: SHOW_KUDOS_TAGLINE ? 400 : 700,
+          }}>
+            "{driver.quote}"
+          </p>
+
+          <span style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>— {SHOW_KUDOS_TAGLINE ? driver.riderName : firstName(driver.riderName)} · {formatDate(driver.date)}</span>
+        </div>
+
+        {/* Right column */}
+        <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-around', padding: '0 10px', fontSize: 18, lineHeight: 2 }}>
+          {frameSide.map((e, i) => <span key={i}>{e}</span>)}
+        </div>
+      </div>
+
+      {/* Bottom frame row */}
+      <div style={{ display: 'flex', justifyContent: 'space-around', padding: '8px 16px', fontSize: 18 }}>
+        {frameRow.map((e, i) => <span key={i}>{e}</span>)}
+      </div>
+    </div>
+  )
+}
+
 // ── Modal ─────────────────────────────────────────────────────────────────────
 
 export function PrintKudosModal({ driver, onClose }: { driver: Driver; onClose: () => void }) {
-  const [selectedIdx, setSelectedIdx]   = useState(0)
-  const [kudosText,   setKudosText]     = useState('')
-  const [loading,     setLoading]       = useState(true)
-  const kudosRef     = useRef<HTMLDivElement>(null)
-  const variationRef = useRef(0)
-  // Prevents the emoji-change effect from double-firing on initial mount
-  const isFirstMount = useRef(true)
-
-  const selected = KUDOS_EMOJIS[selectedIdx]
+  const [selectedIdx, setSelectedIdx] = useState(0)
+  const kudosRef = useRef<HTMLDivElement>(null)
 
   // Close on ESC
   useEffect(() => {
@@ -335,41 +305,18 @@ export function PrintKudosModal({ driver, onClose }: { driver: Driver; onClose: 
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  const generate = useCallback((emojiIdx: number) => {
-    const emojiEntry = KUDOS_EMOJIS[emojiIdx]
-    variationRef.current += 1
-    const variation = variationRef.current
-    setLoading(true)
-    generateKudosSentence(driver, emojiEntry, variation)
-      .then(text => {
-        setKudosText(text)
-        setLoading(false)
-      })
-      .catch(() => {
-        // Varied offline fallback so regenerate still feels responsive without an API key
-        const fallback = FALLBACK_TEMPLATES[(variation - 1) % FALLBACK_TEMPLATES.length]
-        setKudosText(fallback(driver, emojiEntry))
-        setLoading(false)
-      })
-  }, [driver])
-
-  // Generate on open with initial emoji
-  useEffect(() => { generate(0) }, [generate])
-
-  // Re-generate when emoji changes (skip first mount — initial generate handles it)
-  useEffect(() => {
-    if (isFirstMount.current) { isFirstMount.current = false; return }
-    generate(selectedIdx)
-  }, [selectedIdx, generate])
+  const selected = KUDOS_EMOJIS[selectedIdx]
 
   function handlePrint() {
-    const currentText = kudosRef.current?.innerText ?? kudosText
+    const currentText = SHOW_KUDOS_TAGLINE
+      ? (kudosRef.current?.innerText ?? selected.tagline(driver.name))
+      : driver.name
     printKudosCard(driver, selected, currentText)
   }
 
   return (
     <>
-      {/* Backdrop — DS light overlay: white + blur */}
+      {/* Backdrop */}
       <div
         onClick={onClose}
         style={{
@@ -405,9 +352,7 @@ export function PrintKudosModal({ driver, onClose }: { driver: Driver; onClose: 
       >
         {/* Header */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div>
-            <h2 style={{ fontSize: 18, fontWeight: 700, color: 'var(--color-text-primary)' }}>Print Kudos</h2>
-            </div>
+          <h2 style={{ fontSize: 18, fontWeight: 700, color: 'var(--color-text-primary)' }}>Print Kudos</h2>
           <button
             onClick={onClose}
             aria-label="Close"
@@ -417,7 +362,7 @@ export function PrintKudosModal({ driver, onClose }: { driver: Driver; onClose: 
           </button>
         </div>
 
-        {/* Emoji selector — hover scales emoji up */}
+        {/* Emoji selector */}
         <div style={{ display: 'flex', justifyContent: 'center', gap: 10 }}>
           {KUDOS_EMOJIS.map((e, i) => (
             <EmojiSelectorButton
@@ -433,17 +378,11 @@ export function PrintKudosModal({ driver, onClose }: { driver: Driver; onClose: 
         <EmojiFramePreview
           emoji={selected}
           driver={driver}
-          kudosText={kudosText}
-          loading={loading}
           kudosRef={kudosRef}
         />
 
         {/* Actions */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          {/* Regenerate — DS secondary ghost with hover */}
-          <RegenerateButton onClick={() => generate(selectedIdx)} disabled={loading} />
-
-          {/* Print */}
+        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
           <button
             onClick={handlePrint}
             style={{
@@ -473,7 +412,7 @@ export function PrintKudosModal({ driver, onClose }: { driver: Driver; onClose: 
   )
 }
 
-// ── Emoji selector button (hover scales emoji) ─────────────────────────────────
+// ── Emoji selector button ─────────────────────────────────────────────────────
 
 function EmojiSelectorButton({
   entry,
@@ -514,38 +453,6 @@ function EmojiSelectorButton({
       }}>
         {entry.emoji}
       </span>
-    </button>
-  )
-}
-
-// ── Regenerate button (DS secondary ghost with hover) ─────────────────────────
-
-function RegenerateButton({ onClick, disabled }: { onClick: () => void; disabled: boolean }) {
-  const [hovered, setHovered] = useState(false)
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 6,
-        height: 36,
-        padding: '0 14px',
-        borderRadius: 8,
-        border: '1px solid var(--color-border)',
-        background: hovered && !disabled ? 'var(--color-surface-overlay)' : 'var(--color-surface)',
-        color: disabled ? 'var(--color-text-disabled)' : 'var(--color-text-secondary)',
-        fontSize: 13,
-        fontWeight: 600,
-        cursor: disabled ? 'not-allowed' : 'pointer',
-        transition: 'background 120ms ease',
-      }}
-    >
-      <DiceIcon />
-      Regenerate kudos
     </button>
   )
 }

@@ -2,28 +2,55 @@
 // VOC design system: Search, Toggle group, Add filter, Settings, Export
 // Tokens: --radius-md (8px), --spacing-*, stroke.weak, text.extraWeak, action.tertiary.strong
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useMemo } from 'react'
 import { useDateContext } from '@/context/DateContext'
+import { useSearchContext } from '@/context/SearchContext'
 import type { DatePreset } from '@/data'
+import { getSearchSuggestions } from '@/data'
 import { ViaSearch } from '@/components/inputs/ViaSearch'
 import {
   DateTimeIcon,
-  AddIcon,
-  ConfigurationsIcon,
-  DownloadIcon,
-  DriversIcon,
-  RidesIcon,
-  MapsIcon,
 } from '@/components/icons/VocIcons'
 import { ViaDateRangePicker } from '@/components/inputs/ViaDateRangePicker'
 
+// ── Last Updated ──────────────────────────────────────────────────────────────
+
+function ClockIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <circle cx="8" cy="8" r="6.5" stroke="currentColor" strokeWidth="1.25" />
+      <path d="M8 5v3.5l2 1.5" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+function LastUpdated() {
+  const [label] = useState(() => {
+    const d = new Date(Date.now() - 2 * 60 * 60 * 1000)
+    const month = d.toLocaleString('en-US', { month: 'short' })
+    const day   = d.getDate()
+    let hours   = d.getHours()
+    const ampm  = hours >= 12 ? 'pm' : 'am'
+    hours = hours % 12 || 12
+    const mins  = String(d.getMinutes()).padStart(2, '0')
+    return `${month} ${day}, ${hours}:${mins}${ampm}`
+  })
+
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--color-text-secondary)', fontSize: 13 }}>
+      <ClockIcon />
+      <span>Last updated: <span style={{ fontWeight: 600, color: 'var(--color-text-primary)' }}>{label}</span></span>
+    </div>
+  )
+}
+
 interface FilterBarProps {
-  onExport: () => void
+  onExport?: () => void
 }
 
 // Figma: 7D, 1M, 3M, 6M — Toggle button group
 const TIME_PILLS: { label: string; preset: DatePreset }[] = [
-  { label: 'Recent 7D', preset: '7d' },
+  { label: '7D', preset: '7d' },
   { label: '1M', preset: '30d' },
   { label: '3M', preset: '3m' },
   { label: '6M', preset: '6m' },
@@ -34,81 +61,17 @@ const SEARCH_WIDTH = 260
 const GAP = 8
 const RADIUS = 8
 
-// ── Filter dropdown ───────────────────────────────────────────────────────────
-
-// Star icon — stroke style, matches DS icon weight
-function StarFilterIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinejoin="round" aria-hidden="true">
-      <path d="M8 1.5l1.84 3.73 4.11.6-2.98 2.9.7 4.1L8 10.77l-3.67 1.93.7-4.1L2.05 5.83l4.11-.6L8 1.5z" />
-    </svg>
-  )
-}
-
-const FILTER_OPTIONS: { id: string; label: string; Icon: React.FC }[] = [
-  { id: 'rating', label: 'Star rating', Icon: StarFilterIcon },
-  { id: 'driver', label: 'Driver',      Icon: () => <DriversIcon width={16} height={16} /> },
-  { id: 'trip',   label: 'Trip type',   Icon: () => <RidesIcon width={16} height={16} /> },
-  { id: 'region', label: 'Region',      Icon: () => <MapsIcon width={16} height={16} /> },
-]
-
-function FilterDropdown({ onSelect }: { onSelect: (id: string) => void }) {
-  return (
-    <div
-      style={{
-        position: 'absolute',
-        top: 'calc(100% + 4px)',
-        left: 0,
-        zIndex: 20,
-        width: 200,
-        background: 'var(--color-surface)',
-        border: '1px solid var(--color-border)',
-        borderRadius: RADIUS,
-        boxShadow: '0px 8px 12px rgba(21,22,26,0.15)',
-        overflow: 'hidden',
-        padding: '4px 0',
-      }}
-    >
-      {FILTER_OPTIONS.map(({ id, label, Icon }) => (
-        <button
-          key={id}
-          onClick={() => onSelect(id)}
-          style={{
-            width: '100%',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            padding: '7px 12px',
-            border: 'none',
-            background: 'transparent',
-            cursor: 'pointer',
-            fontSize: 14,
-            color: 'var(--color-text-primary)',
-            textAlign: 'left',
-          }}
-          onMouseEnter={e => { e.currentTarget.style.background = 'var(--color-surface-overlay)' }}
-          onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
-        >
-          <span style={{ color: 'var(--color-text-secondary)', display: 'flex', flexShrink: 0 }}>
-            <Icon />
-          </span>
-          {label}
-        </button>
-      ))}
-    </div>
-  )
-}
 
 // ── FilterBar ─────────────────────────────────────────────────────────────────
 
-export function FilterBar({ onExport }: FilterBarProps) {
+export function FilterBar(_props: FilterBarProps) {
   const { preset, setPreset, dateRange, setCustomRange, label } = useDateContext()
+  const { searchQuery, setSearchQuery } = useSearchContext()
   const [customPickerOpen, setCustomPickerOpen] = useState(false)
-  const [filterOpen, setFilterOpen] = useState(false)
-  const [searchValue, setSearchValue] = useState('')
   const [isSticky, setIsSticky] = useState(false)
+  const suggestions = useMemo(() => getSearchSuggestions(), [])
   const customButtonRef = useRef<HTMLButtonElement>(null)
-  const filterWrapperRef = useRef<HTMLDivElement>(null)
+
   const sentinelRef = useRef<HTMLDivElement>(null)
 
   // Sticky detection via sentinel — no padding change, no jump
@@ -123,17 +86,6 @@ export function FilterBar({ onExport }: FilterBarProps) {
     return () => observer.disconnect()
   }, [])
 
-  // Close filter dropdown on outside click
-  useEffect(() => {
-    if (!filterOpen) return
-    function handleMouseDown(e: MouseEvent) {
-      if (!filterWrapperRef.current?.contains(e.target as Node)) {
-        setFilterOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', handleMouseDown)
-    return () => document.removeEventListener('mousedown', handleMouseDown)
-  }, [filterOpen])
 
   return (
     <>
@@ -147,7 +99,7 @@ export function FilterBar({ onExport }: FilterBarProps) {
             lineHeight: '28px',
           }}
         >
-          Rider experience dashboard
+          Rider Experience
         </h1>
       </div>
 
@@ -172,12 +124,14 @@ export function FilterBar({ onExport }: FilterBarProps) {
           <div className="flex items-center" style={{ gap: GAP }}>
 
             <ViaSearch
-              placeholder="Search rider or driver"
-              value={searchValue}
-              onChange={setSearchValue}
+              placeholder="Search by rider or driver name"
+              value={searchQuery}
+              onChange={setSearchQuery}
+              onSelectSuggestion={setSearchQuery}
+              suggestions={suggestions}
               width={SEARCH_WIDTH}
               dataTestId="filter-bar-search"
-              ariaLabel="Search rider or driver"
+              ariaLabel="Search by rider or driver name"
             />
 
             <div style={{ width: 1, height: 28, background: 'var(--color-border)', flexShrink: 0 }} />
@@ -274,92 +228,10 @@ export function FilterBar({ onExport }: FilterBarProps) {
               })}
             </div>
 
-            <div style={{ width: 1, height: 28, background: 'var(--color-border)', flexShrink: 0 }} />
-
-            {/* Add filter — secondary ghost with dropdown */}
-            <div ref={filterWrapperRef} style={{ position: 'relative' }}>
-              <button
-                onClick={() => setFilterOpen(o => !o)}
-                aria-expanded={filterOpen}
-                aria-haspopup="listbox"
-                style={{
-                  height: CONTROL_HEIGHT,
-                  padding: '0 12px',
-                  border: 'none',
-                  background: filterOpen ? 'var(--color-surface-overlay)' : 'transparent',
-                  color: 'var(--color-text-secondary)',
-                  fontSize: 14,
-                  fontWeight: 600,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 4,
-                  cursor: 'pointer',
-                  borderRadius: RADIUS,
-                  transition: 'background 120ms ease',
-                }}
-                onMouseEnter={e => { e.currentTarget.style.background = 'var(--color-surface-overlay)' }}
-                onMouseLeave={e => { if (!filterOpen) e.currentTarget.style.background = 'transparent' }}
-              >
-                <AddIcon style={{ width: 20, height: 20 }} />
-                Add filter
-              </button>
-
-              {filterOpen && (
-                <FilterDropdown onSelect={() => setFilterOpen(false)} />
-              )}
-            </div>
           </div>
 
-          {/* Right: Settings | Export */}
-          <div className="flex items-center" style={{ gap: GAP }}>
-
-            {/* Settings — secondary ghost: no border, transparent bg, hover only */}
-            <button
-              aria-label="Settings"
-              style={{
-                width: CONTROL_HEIGHT,
-                height: CONTROL_HEIGHT,
-                border: 'none',
-                borderRadius: RADIUS,
-                background: 'transparent',
-                color: 'var(--color-text-secondary)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: 'pointer',
-                transition: 'background 120ms ease',
-              }}
-              onMouseEnter={e => { e.currentTarget.style.background = 'var(--color-surface-overlay)' }}
-              onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
-            >
-              <ConfigurationsIcon style={{ width: 20, height: 20 }} />
-            </button>
-
-            {/* Export — primary filled */}
-            <button
-              onClick={onExport}
-              style={{
-                height: CONTROL_HEIGHT,
-                padding: '0 16px',
-                border: 'none',
-                borderRadius: RADIUS,
-                background: 'var(--color-brand)',
-                color: 'var(--color-on-brand)',
-                fontSize: 14,
-                fontWeight: 600,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                cursor: 'pointer',
-                transition: 'opacity 120ms ease',
-              }}
-              onMouseEnter={e => { e.currentTarget.style.opacity = '0.88' }}
-              onMouseLeave={e => { e.currentTarget.style.opacity = '1' }}
-            >
-              <DownloadIcon style={{ width: 20, height: 20 }} />
-              Export
-            </button>
-          </div>
+          {/* Right: Last Updated */}
+          <LastUpdated />
         </div>
       </div>
     </>

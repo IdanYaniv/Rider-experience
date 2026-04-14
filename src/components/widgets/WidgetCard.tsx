@@ -1,5 +1,19 @@
 import type { CSSProperties, ReactNode } from 'react'
 
+// Renders title text with the parenthesised count in regular weight
+// e.g. "Rider reviews (65)" → "Rider reviews" bold + " (65)" regular
+function TitleWithCount({ title }: { title: string }) {
+  const match = title.match(/^(.*?)(\s*\([\d,]+\))(.*)$/)
+  if (!match) return <>{title}</>
+  return (
+    <>
+      {match[1]}
+      <span style={{ fontWeight: 400 }}>{match[2]}</span>
+      {match[3]}
+    </>
+  )
+}
+
 interface WidgetCardProps {
   title: string
   subtitle?: string
@@ -56,7 +70,7 @@ export function WidgetCard({ title, subtitle, icon, actions, children, className
             className="truncate"
             style={{ fontSize: 16, fontWeight: 700, color: 'var(--color-text-primary)', lineHeight: '20px' }}
           >
-            {title}
+            <TitleWithCount title={title} />
           </h3>
           {subtitle && (
             <p style={{ fontSize: 14, fontWeight: 400, color: 'var(--color-text-secondary)', lineHeight: '20px', marginTop: 2 }}>

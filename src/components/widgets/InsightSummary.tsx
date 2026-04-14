@@ -1,7 +1,6 @@
-// Insight summary banner — Figma node 6445-9476 / 6445-9517
-// Collapsed (default): 1 line truncated + "Show more"
-// Expanded: full paragraph + "Show less"
-// Clicking anywhere toggles — only the expand button shows hover state
+// Insight summary banner — Figma node 6445-9476 (expanded) / 6445-9517 (collapsed)
+// Default: expanded (full text, "Show less")
+// Collapsed: 1 line truncated, "Show more"
 // Re-generates when date range changes
 
 import { useEffect, useState, useCallback } from 'react'
@@ -17,32 +16,54 @@ import {
   generateInsightSummary,
 } from '@/lib/insights'
 
-// ── Icons ────────────────────────────────────────────────────────────────────
+// ── Icons ─────────────────────────────────────────────────────────────────────
 
-function SparkleIcon() {
+// ui/via-suggestion_full24 — gradient sparkle from Via DS
+function AiSuggestionIcon() {
   return (
-    <svg width={14} height={14} viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path d="M8 1v3M8 12v3M1 8h3M12 8h3M3.5 3.5l2 2M10.5 10.5l2 2M10.5 3.5l-2 2M5.5 10.5l-2 2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
+    <svg width={20} height={20} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="ai-suggestion-gradient" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#00A8E2" />
+          <stop offset="100%" stopColor="#8B5CF6" />
+        </linearGradient>
+      </defs>
+      <path
+        fill="url(#ai-suggestion-gradient)"
+        fillRule="evenodd"
+        d="m9.273 4.727 2.273 5 5 2.273-5 2.273-2.273 5-2.273-5L2 12l5-2.273 2.273-5Zm0 10.155.9-1.982 1.982-.9-1.982-.9-.9-1.982-.9 1.982-1.982.9 1.982.9.9 1.982Z"
+        clipRule="evenodd"
+      />
+      <path
+        fill="url(#ai-suggestion-gradient)"
+        d="m18.364 9.273 1.136-2.5L22 5.636 19.5 4.5 18.364 2l-1.136 2.5-2.5 1.136 2.5 1.137 1.136 2.5ZM18.364 14.727l-1.136 2.5-2.5 1.137 2.5 1.136 1.136 2.5 1.136-2.5 2.5-1.136-2.5-1.137-1.136-2.5Z"
+      />
     </svg>
   )
 }
 
-function ExpandIcon({ expanded }: { expanded: boolean }) {
-  // Two chevrons: pointing apart (expand) or together (collapse)
-  return expanded ? (
-    <svg width={14} height={14} viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path d="M4 6l4-4 4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-      <path d="M4 10l4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+// ui/expand_content_24 — exact paths from Via DS (via Figma)
+function ExpandContentIcon({ collapsed }: { collapsed: boolean }) {
+  return collapsed ? (
+    // Show more: top-left + bottom-right brackets pointing outward
+    <svg width={16} height={16} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path
+        d="M7.33398 7.33335L7.33398 3.33335H6.00065L6.00065 6.00002H3.33398L3.33398 7.33335H7.33398ZM10.0007 12.6667V9.99998L12.6673 9.99998V8.66665H8.66732V12.6667L10.0007 12.6667Z"
+        fill="currentColor"
+      />
     </svg>
   ) : (
-    <svg width={14} height={14} viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path d="M4 4l4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-      <path d="M4 12l4-4 4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+    // Show less: bottom-left + top-right brackets pointing inward — exact Figma SVG
+    <svg width={16} height={16} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path
+        d="M7.33398 8.66665L7.33398 12.6666H6.00065L6.00065 9.99998H3.33398L3.33398 8.66665H7.33398ZM10.0007 3.33331V5.99998L12.6673 5.99998V7.33331L8.66732 7.33331V3.33331L10.0007 3.33331Z"
+        fill="currentColor"
+      />
     </svg>
   )
 }
 
-// ── Widget ───────────────────────────────────────────────────────────────────
+// ── Types ─────────────────────────────────────────────────────────────────────
 
 type State =
   | { status: 'idle' }
@@ -50,11 +71,12 @@ type State =
   | { status: 'success'; text: string }
   | { status: 'error'; message: string }
 
+// ── Widget ───────────────────────────────────────────────────────────────────
+
 export function InsightSummaryWidget() {
   const { dateRange, label } = useDateContext()
-  const [state, setState]     = useState<State>({ status: 'idle' })
-  const [expanded, setExpanded] = useState(false)
-  const [rowHovered, setRowHovered] = useState(false)
+  const [state, setState]       = useState<State>({ status: 'idle' })
+  const [expanded, setExpanded] = useState(true)
 
   const generate = useCallback(async () => {
     setState({ status: 'loading' })
@@ -77,9 +99,8 @@ export function InsightSummaryWidget() {
     }
   }, [dateRange.from, dateRange.to, label])
 
-  // Re-generate + reset collapse whenever date range changes
   useEffect(() => {
-    setExpanded(false)
+    setExpanded(true)
     generate()
   }, [generate])
 
@@ -87,46 +108,41 @@ export function InsightSummaryWidget() {
 
   return (
     <div
-      onClick={() => canToggle && setExpanded(e => !e)}
-      onMouseEnter={() => setRowHovered(true)}
-      onMouseLeave={() => setRowHovered(false)}
       aria-live="polite"
       style={{
         display: 'flex',
         alignItems: expanded ? 'flex-start' : 'center',
-        gap: 10,
-        minHeight: 44,
-        padding: expanded ? '12px 14px' : '0 14px',
+        gap: 24,
+        padding: '12px 16px',
         marginBottom: 16,
-        background: 'var(--color-brand-subtle)',
-        border: '1px solid var(--color-border)',
-        borderRadius: 8,
-        cursor: canToggle ? 'pointer' : 'default',
-        transition: 'padding 120ms ease',
+        borderRadius: 12,
+        border: '1px solid transparent',
+        background: 'linear-gradient(var(--color-surface), var(--color-surface)) padding-box, linear-gradient(90deg, #00A8E2, #D6B6E2) border-box',
       }}
     >
-      {/* Left: sparkle + label */}
+      {/* Left: sparkle icon + "AI summary" label */}
       <div style={{
         display: 'flex',
         alignItems: 'center',
-        gap: 6,
+        gap: 4,
         flexShrink: 0,
-        color: 'var(--color-brand)',
         paddingTop: expanded ? 2 : 0,
       }}>
-        <SparkleIcon />
-        <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--color-brand)', whiteSpace: 'nowrap' }}>
-          Insight
+        <AiSuggestionIcon />
+        <span style={{
+          fontSize: 14,
+          fontWeight: 600,
+          color: 'var(--color-text-primary)',
+          whiteSpace: 'nowrap',
+        }}>
+          AI summary
         </span>
       </div>
 
-      {/* Vertical divider */}
-      <div style={{ width: 1, alignSelf: 'stretch', background: 'var(--color-border)', flexShrink: 0, margin: expanded ? '2px 0' : '10px 0' }} />
-
       {/* Content */}
-      <div style={{ flex: 1, minWidth: 0 }}>
+      <div style={{ flex: 1, minWidth: 0, paddingTop: expanded ? 2 : 0 }}>
         {state.status === 'loading' && (
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', height: expanded ? 'auto' : 20 }}>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', height: 20 }}>
             <SkeletonLine width="55%" />
             <SkeletonLine width="30%" />
           </div>
@@ -134,7 +150,7 @@ export function InsightSummaryWidget() {
         {state.status === 'success' && (
           <span style={{
             fontSize: 14,
-            color: 'var(--color-text-secondary)',
+            color: 'var(--color-text-primary)',
             lineHeight: '20px',
             display: expanded ? 'block' : '-webkit-box',
             WebkitLineClamp: expanded ? undefined : 1,
@@ -146,15 +162,21 @@ export function InsightSummaryWidget() {
         )}
         {state.status === 'error' && (
           <span style={{ fontSize: 14, color: 'var(--color-text-secondary)' }}>
-            Could not generate insight.
+            Could not generate insight.{' '}
+            <button
+              onClick={generate}
+              style={{ color: 'var(--color-brand)', background: 'none', border: 'none', cursor: 'pointer', fontSize: 14, padding: 0 }}
+            >
+              Retry
+            </button>
           </span>
         )}
       </div>
 
-      {/* Expand / collapse button — only this shows hover state */}
+      {/* Show more / Show less — DS Button/Icon prefix spec */}
       {canToggle && (
         <button
-          onClick={e => { e.stopPropagation(); setExpanded(x => !x) }}
+          onClick={() => setExpanded(x => !x)}
           aria-label={expanded ? 'Collapse insight' : 'Expand insight'}
           style={{
             display: 'flex',
@@ -162,20 +184,22 @@ export function InsightSummaryWidget() {
             gap: 4,
             flexShrink: 0,
             height: 28,
-            padding: '0 8px',
-            borderRadius: 6,
+            paddingLeft: 6,
+            paddingRight: 8,
+            paddingTop: 6,
+            paddingBottom: 6,
+            borderRadius: 8,
             border: 'none',
-            background: rowHovered ? 'rgba(0,105,226,0.08)' : 'transparent',
-            color: 'var(--color-brand)',
+            background: 'transparent',
+            color: 'var(--color-text-secondary)',
             fontSize: 12,
             fontWeight: 600,
             cursor: 'pointer',
             whiteSpace: 'nowrap',
             alignSelf: expanded ? 'flex-start' : 'center',
-            transition: 'background 120ms ease',
           }}
         >
-          <ExpandIcon expanded={expanded} />
+          <ExpandContentIcon collapsed={!expanded} />
           {expanded ? 'Show less' : 'Show more'}
         </button>
       )}
@@ -184,5 +208,7 @@ export function InsightSummaryWidget() {
 }
 
 function SkeletonLine({ width }: { width: string }) {
-  return <div style={{ height: 10, borderRadius: 4, background: 'var(--color-border)', opacity: 0.7, width }} />
+  return (
+    <div style={{ height: 10, borderRadius: 4, background: 'var(--color-border)', opacity: 0.7, width }} />
+  )
 }

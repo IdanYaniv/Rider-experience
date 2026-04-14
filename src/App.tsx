@@ -1,4 +1,5 @@
-import { DateProvider, useDateContext } from '@/context/DateContext'
+import { DateProvider } from '@/context/DateContext'
+import { SearchProvider } from '@/context/SearchContext'
 import { LeftNav, NAV_WIDTH } from '@/components/layout/LeftNav'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { FilterBar } from '@/components/layout/FilterBar'
@@ -8,22 +9,18 @@ import { RiderReviewsWidget } from '@/components/widgets/RiderReviews'
 import { FeedbackDonutWidget } from '@/components/widgets/FeedbackDonut'
 import { TopDriversWidget } from '@/components/widgets/TopDrivers'
 import { positiveFeedback, improvementFeedback } from '@/data'
-import { exportDashboard } from '@/lib/exportDashboard'
 
 export default function App() {
   return (
     <DateProvider defaultPreset="7d">
-      <DashboardContent />
+      <SearchProvider>
+        <DashboardContent />
+      </SearchProvider>
     </DateProvider>
   )
 }
 
 function DashboardContent() {
-  const { dateRange, grouping, label } = useDateContext()
-
-  function handleExport() {
-    exportDashboard(dateRange.from, dateRange.to, grouping, label)
-  }
 
   return (
     <div className="min-h-screen flex" style={{ background: 'var(--color-surface-raised)' }}>
@@ -32,7 +29,7 @@ function DashboardContent() {
       {/* Main content — offset by 56px sidebar + 56px fixed top bar */}
       <div className="flex flex-col flex-1" style={{ marginLeft: NAV_WIDTH, paddingTop: 56 }}>
         <PageHeader />
-        <FilterBar onExport={handleExport} />
+        <FilterBar />
 
         <main style={{ padding: '16px 24px 48px' }}>
           {/* AI Summary inline banner */}
@@ -53,7 +50,7 @@ function DashboardContent() {
             <RiderReviewsWidget />
             <FeedbackDonutWidget
               title="Improvement feedback"
-              subtitle="Insights from 3, 2 and 1 star ratings"
+              subtitle="Based on 1–3 star ratings"
               icon="improvement"
               categories={improvementFeedback}
             />

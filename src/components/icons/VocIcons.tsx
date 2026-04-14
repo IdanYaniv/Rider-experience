@@ -226,11 +226,41 @@ export function AddIcon(props: React.SVGProps<SVGSVGElement>) {
   )
 }
 
+/** ui/via-suggestion_full24 — AI summary sparkle icon */
+export function SuggestionIcon(props: React.SVGProps<SVGSVGElement>) {
+  const { width = 20, height = 20, ...rest } = props
+  return (
+    <svg width={width} height={height} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" {...rest}>
+      <path fillRule="evenodd" d="m9.273 4.727 2.273 5 5 2.273-5 2.273-2.273 5-2.273-5L2 12l5-2.273 2.273-5Zm0 10.155.9-1.982 1.982-.9-1.982-.9-.9-1.982-.9 1.982-1.982.9 1.982.9.9 1.982Z" clipRule="evenodd" />
+      <path d="m18.364 9.273 1.136-2.5L22 5.636 19.5 4.5 18.364 2l-1.136 2.5-2.5 1.136 2.5 1.137 1.136 2.5ZM18.364 14.727l-1.136 2.5-2.5 1.137 2.5 1.136 1.136 2.5 1.136-2.5 2.5-1.136-2.5-1.137-1.136-2.5Z" />
+    </svg>
+  )
+}
+
+/** ui/expand_content_24 — show more / show less toggle */
+export function ExpandContentIcon(props: React.SVGProps<SVGSVGElement>) {
+  const { width = 16, height = 16, ...rest } = props
+  return (
+    <svg width={width} height={height} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...rest}>
+      <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+    </svg>
+  )
+}
+
 export function DownloadIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
     <svg {...iconProps} fill="none" stroke="currentColor" {...props}>
       <path d="M12 4v12M8 12l4 4 4-4" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
       <path d="M4 20h16" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+// Filled pencil/edit icon — matches Via DS ui/edit_24 (fill variant)
+export function EditIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...iconProps} {...props}>
+      <path d="M20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83zM3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25z" />
     </svg>
   )
 }

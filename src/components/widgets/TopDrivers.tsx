@@ -3,10 +3,11 @@
 // Clean list: name + quote + timestamp / print CTA
 // No avatar (per Figma spec)
 
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { DriverWidgetIcon, DownloadIcon } from '@/components/icons/VocIcons'
 import { topDrivers } from '@/data'
+import { useSearchContext } from '@/context/SearchContext'
 import type { Driver } from '@/data'
 import { WidgetCard } from './WidgetCard'
 import { WidgetPagination } from './WidgetPagination'
@@ -189,13 +190,20 @@ function ExportButton({ onClick }: { onClick: () => void }) {
 }
 
 export function TopDriversWidget() {
+  const { searchQuery } = useSearchContext()
   const [page, setPage]   = useState(1)
   const [sortBy, setSortBy] = useState<SortValue>('recent')
 
-  const sortedDrivers =
-    sortBy === 'az'  ? [...topDrivers].sort((a, b) => a.name.localeCompare(b.name)) :
-    sortBy === 'top' ? [...topDrivers] :
-    [...topDrivers].sort((a, b) => b.date.localeCompare(a.date))
+  const filteredDrivers = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    return q ? topDrivers.filter(d => d.name.toLowerCase().includes(q)) : topDrivers
+  }, [searchQuery])
+
+  const sortedDrivers = useMemo(() =>
+    sortBy === 'az'  ? [...filteredDrivers].sort((a, b) => a.name.localeCompare(b.name)) :
+    sortBy === 'top' ? [...filteredDrivers] :
+    [...filteredDrivers].sort((a, b) => b.date.localeCompare(a.date))
+  , [filteredDrivers, sortBy])
 
   const totalPages = Math.max(1, Math.ceil(sortedDrivers.length / PAGE_SIZE))
   const safePage = Math.min(page, totalPages)
@@ -208,8 +216,8 @@ export function TopDriversWidget() {
 
   return (
     <WidgetCard
-      title={`5 stars rating drivers (${topDrivers.length})`}
-      subtitle="Not all heroes wear capes"
+      title={`5 star drivers (${filteredDrivers.length})`}
+      subtitle="Print a kudos card for a great driver 💙"
       icon={<DriverIcon />}
       bodyStyle={{ padding: '0 16px 16px 16px' }}
       actions={
@@ -238,7 +246,7 @@ export function TopDriversWidget() {
 
 // ── Emoji Burst ────────────────────────────────────────────────────────────────
 
-const EMOJI_POOL = ['😊', '🫐', '💙', '🐐', '✋', '🤝', '❤️', '⭐', '✨', '🌟']
+const EMOJI_POOL = ['😊', '🫐', '💙', '✋', '🤝', '⭐', '✨', '🌟']
 
 interface Particle { emoji: string; tx: number; ty: number; rot: number; delay: number }
 
@@ -342,13 +350,15 @@ function DriverRow({ driver, isFirst }: { driver: Driver; isFirst: boolean }) {
                   gap: 4,
                   borderRadius: 8,
                   padding: '0 8px',
-                  background: 'var(--color-surface-overlay)',
-                  color: 'var(--color-text-secondary)',
+                  background: 'var(--color-brand)',
+                  color: '#fff',
                   fontSize: 12,
                   fontWeight: 600,
                   border: 'none',
                   cursor: 'pointer',
+                  transition: 'opacity 120ms ease',
                 }}
+                onMouseLeave={e => { e.currentTarget.style.opacity = '1' }}
               >
                 <PrintIcon />
                 Print Kudos

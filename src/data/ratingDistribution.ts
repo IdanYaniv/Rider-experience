@@ -27,8 +27,12 @@ export const ratingByWeek: RatingPeriod[] = [
   { label: 'Mar 9',   date: '2026-03-09', total: 11463, star5: 10377, star4: 499, star3: 252, star2: 105, star1: 230 },
 ]
 
-// ── By Month (3-month view) ───────────────────────────────────────────────────
+// ── By Month (6-month view) ───────────────────────────────────────────────────
 export const ratingByMonth: RatingPeriod[] = [
+  { label: 'Sep',  date: '2025-09-01', total: 45200, star5: 40500, star4: 2000, star3: 1050, star2: 420, star1: 1230 },
+  { label: 'Oct',  date: '2025-10-01', total: 47100, star5: 42300, star4: 2150, star3: 1100, star2: 440, star1: 1110 },
+  { label: 'Nov',  date: '2025-11-01', total: 44600, star5: 39900, star4: 2020, star3: 1070, star2: 435, star1: 1175 },
+  { label: 'Dec',  date: '2025-12-01', total: 43800, star5: 39200, star4: 1980, star3: 1030, star2: 420, star1: 1170 },
   { label: 'Jan',  date: '2026-01-01', total: 46800, star5: 41900, star4: 2100, star3: 1100, star2: 450, star1: 1250 },
   { label: 'Feb',  date: '2026-02-01', total: 43200, star5: 38700, star4: 1950, star3: 1020, star2: 430, star1: 1100 },
   { label: 'Mar',  date: '2026-03-01', total: 44723, star5: 40213, star4: 2080, star3: 1063, star2: 433, star1:  934 },

@@ -20,6 +20,8 @@
   --color-brand-hover:  #0054B4;
   --color-brand-subtle: #E6F1FA;
   --color-on-brand:     #FFFFFF;
+  --color-via-teal:     #00A8E2; /* Via logo / AI summary gradient start */
+  --color-ai-gradient-end: #D6B6E2; /* AI summary gradient end */
 
   /* Surface */
   --color-surface:         #FFFFFF;

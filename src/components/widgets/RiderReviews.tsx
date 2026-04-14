@@ -4,6 +4,7 @@ import { useMemo, useState, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { RiderWidgetIcon, DownloadIcon } from '@/components/icons/VocIcons'
 import { useDateContext } from '@/context/DateContext'
+import { useSearchContext } from '@/context/SearchContext'
 import { filterReviews, requiresInvestigation } from '@/data'
 import type { Review, StarRating } from '@/data'
 import { WidgetCard } from './WidgetCard'
@@ -11,13 +12,13 @@ import { WidgetPagination } from './WidgetPagination'
 import { downloadCsv } from './RatingDistribution'
 
 const PAGE_SIZE = 20
-const SORT_OPTIONS = [
+type SortValue = 'recent' | 'high_to_low' | 'low_to_high'
+
+const SORT_OPTIONS: { value: SortValue; label: string }[] = [
   { value: 'recent',      label: 'Recent' },
   { value: 'high_to_low', label: 'Highest rated' },
   { value: 'low_to_high', label: 'Lowest rated' },
 ]
-
-type SortValue = 'recent' | 'high_to_low' | 'low_to_high'
 
 function RiderIcon() {
   return <RiderWidgetIcon />
@@ -153,13 +154,16 @@ function SortDropdown({
 
 export function RiderReviewsWidget() {
   const { dateRange } = useDateContext()
+  const { searchQuery } = useSearchContext()
   const [page, setPage]     = useState(1)
   const [sortBy, setSortBy] = useState<SortValue>('recent')
 
-  const reviews = useMemo(
-    () => filterReviews(dateRange.from, dateRange.to),
-    [dateRange.from, dateRange.to],
-  )
+  const reviews = useMemo(() => {
+    const byDate = filterReviews(dateRange.from, dateRange.to)
+    if (!searchQuery.trim()) return byDate
+    const q = searchQuery.trim().toLowerCase()
+    return byDate.filter(r => r.driverName?.toLowerCase().includes(q))
+  }, [dateRange.from, dateRange.to, searchQuery])
 
   const sortedReviews = useMemo(() => {
     const byRecent = (a: Review, b: Review) => {
@@ -185,8 +189,8 @@ export function RiderReviewsWidget() {
 
   return (
     <WidgetCard
-      title={`Rider reviews (${reviews.length})`}
-      subtitle="Rider feedback and comments"
+      title={`Ride reviews (${sortedReviews.length})`}
+      subtitle="Comments and star rating"
       icon={<RiderIcon />}
       bodyStyle={{ padding: '0 16px 16px 16px' }}
       actions={
